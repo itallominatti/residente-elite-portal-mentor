@@ -121,3 +121,70 @@ export interface QuestionarioDoAluno {
 }
 export const getQuestionario = (alunoId: string) =>
   request<QuestionarioDoAluno[]>(`/questionary/${qs({ user_id: alunoId })}`);
+
+
+// ---- Elite Planner (atividades planejadas além de RP) ----
+export type TipoItemPlanner =
+  | 'aula'
+  | 'revisao_teorica'
+  | 'simulado'
+  | 'prova_integra'
+  | 'estudo_livre';
+
+export interface ItemDoPlanner {
+  id: string;
+  user_id: string;
+  kind: TipoItemPlanner;
+  title: string;
+  scheduled_date: string;
+  estimated_minutes: number | null;
+  completed: boolean;
+  completed_at: string | null;
+  notes: string;
+  source: 'aluno' | 'mentor';
+  created_by_id: string | null;
+  video_id: string | null;
+  exam_id: string | null;
+}
+
+export interface CriarItemDoPlannerPayload {
+  student_id: string;
+  kind: TipoItemPlanner;
+  title: string;
+  scheduled_date: string;
+  estimated_minutes?: number | null;
+  notes?: string;
+}
+
+export interface AtualizarItemDoPlannerPayload {
+  kind?: TipoItemPlanner;
+  title?: string;
+  scheduled_date?: string;
+  estimated_minutes?: number | null;
+  notes?: string;
+  completed?: boolean;
+}
+
+export async function getItensDoPlanner(alunoId: string, start: string, end: string): Promise<ItemDoPlanner[]> {
+  try {
+    const r = await request<{ items?: ItemDoPlanner[] }>(`/revision/planner-items/${qs({ user_id: alunoId, start, end })}`);
+    return Array.isArray(r?.items) ? r.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export const criarItemDoPlanner = (payload: CriarItemDoPlannerPayload) =>
+  request<ItemDoPlanner>('/revision/planner-items/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const atualizarItemDoPlanner = (itemId: string, payload: AtualizarItemDoPlannerPayload) =>
+  request<ItemDoPlanner>(`/revision/planner-items/${itemId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+
+export const removerItemDoPlanner = (itemId: string) =>
+  request<void>(`/revision/planner-items/${itemId}/`, { method: 'DELETE' });

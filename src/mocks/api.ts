@@ -56,6 +56,27 @@ let quem: Ctx = { user: ANA, role: 'mentor' };
 try { const s = sessionStorage.getItem('mock_user'); if (s) quem = JSON.parse(s); } catch { /* sem storage */ }
 
 const desvinculados = new Set<string>();
+const plannerMock: Record<string, Array<{
+  id: string; user_id: string; kind: string; title: string; scheduled_date: string;
+  estimated_minutes: number | null; completed: boolean; completed_at: string | null;
+  notes: string; source: 'aluno' | 'mentor'; created_by_id: string | null;
+  video_id: string | null; exam_id: string | null;
+}>> = {
+  'a-rafael': [
+    {
+      id: 'pl-1', user_id: 'a-rafael', kind: 'aula', title: 'Aula de Insuficiência Cardíaca — Bloco 1',
+      scheduled_date: new Date().toISOString().slice(0, 10), estimated_minutes: 45,
+      completed: false, completed_at: null, notes: 'Focar em critérios diagnósticos',
+      source: 'mentor', created_by_id: ANA, video_id: null, exam_id: null,
+    },
+    {
+      id: 'pl-2', user_id: 'a-rafael', kind: 'simulado', title: 'Simulado ENAMED 2026 — Caderno A',
+      scheduled_date: new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10), estimated_minutes: 180,
+      completed: false, completed_at: null, notes: 'Fazer cronometrado',
+      source: 'mentor', created_by_id: ANA, video_id: null, exam_id: null,
+    },
+  ],
+};
 const audiosMock: Record<string, { id: string; area: string; audio_url: string; duration_seconds: number; uploaded_by_name: string | null; created_at: string }[]> = {};
 const escopo = () => (quem.role === 'admin' ? ALUNOS : ALUNOS.filter(a => a[2] === quem.user)).filter(a => !desvinculados.has(`v-${a[0]}`));
 const json = (body: unknown, status = 200) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -213,6 +234,56 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
     const atualizado = sugerirNoMock(ctxMock, sug[1]!, b.suggested_questions ?? null);
     if (!atualizado) return json({ error: 'Agendamento de revisão não encontrado' }, 404);
     return json(atualizado);
+  }
+  if (p === '/revision/planner-items/') {
+    if (metodo === 'GET') {
+      const id = url.searchParams.get('user_id') ?? 'a-rafael';
+      if (!atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+      const start = url.searchParams.get('start') ?? '';
+      const end = url.searchParams.get('end') ?? '';
+      const lista = (plannerMock[id] ?? []).filter(i => (!start || i.scheduled_date >= start) && (!end || i.scheduled_date <= end));
+      return json({ items: lista });
+    }
+    if (metodo === 'POST') {
+      const b = JSON.parse(String(init.body ?? '{}')) as {
+        student_id?: string; kind: string; title: string; scheduled_date: string;
+        estimated_minutes?: number | null; notes?: string;
+      };
+      const id = b.student_id || 'a-rafael';
+      if (!atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+      const novo = {
+        id: `pl-${Date.now()}`, user_id: id, kind: b.kind, title: b.title,
+        scheduled_date: b.scheduled_date, estimated_minutes: b.estimated_minutes ?? null,
+        completed: false, completed_at: null, notes: b.notes ?? '', source: 'mentor' as const,
+        created_by_id: quem.user, video_id: null, exam_id: null,
+      };
+      plannerMock[id] = [...(plannerMock[id] ?? []), novo];
+      return json(novo, 201);
+    }
+  }
+  const plDetail = p.match(/^\/revision\/planner-items\/([^/]+)\/$/);
+  if (plDetail) {
+    const itemId = plDetail[1]!;
+    for (const [uid, lista] of Object.entries(plannerMock)) {
+      const idx = lista.findIndex(x => x.id === itemId);
+      if (idx === -1) continue;
+      if (!atende(uid)) return json({ error: 'Sem permissão.' }, 403);
+      if (metodo === 'PATCH') {
+        const b = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
+        const atualizado = {
+          ...lista[idx]!,
+          ...b,
+          completed_at: b.completed === true ? new Date().toISOString() : b.completed === false ? null : lista[idx]!.completed_at,
+        };
+        lista[idx] = atualizado;
+        return json(atualizado);
+      }
+      if (metodo === 'DELETE') {
+        lista.splice(idx, 1);
+        return json(undefined, 204);
+      }
+    }
+    return json({ error: 'Atividade não encontrada.' }, 404);
   }
   if (p === '/questionary/') {
     const id = url.searchParams.get('user_id') ?? '';

@@ -21,6 +21,7 @@ const Prioritarios = lazy(() => import('@/pages/perfil/Prioritarios'));
 const Desempenho = lazy(() => import('@/pages/perfil/Desempenho'));
 const Estudo = lazy(() => import('@/pages/perfil/Estudo'));
 const CalendarioRevisoes = lazy(() => import('@/pages/perfil/CalendarioRevisoes'));
+const PlannerDoAluno = lazy(() => import('@/pages/perfil/PlannerDoAluno'));
 const Plano = lazy(() => import('@/pages/perfil/Plano'));
 const Contatos = lazy(() => import('@/pages/perfil/Contatos'));
 
@@ -30,6 +31,7 @@ const ABAS = [
   { chave: 'desempenho', rotulo: 'Desempenho', sufixo: '/desempenho' },
   { chave: 'estudo', rotulo: 'Estudo', sufixo: '/estudo' },
   { chave: 'calendario', rotulo: 'Calendário', sufixo: '/calendario' },
+  { chave: 'planner', rotulo: 'Elite Planner', sufixo: '/planner' },
   { chave: 'plano', rotulo: 'Plano e metas', sufixo: '/plano' },
   { chave: 'contatos', rotulo: 'Contatos e notas', sufixo: '/contatos' },
 ] as const;
@@ -114,6 +116,7 @@ function Perfil({ m, aba }: { m: Mentorando; aba: (typeof ABAS)[number]['chave']
         {aba === 'desempenho' && <Desempenho alunoId={m.id} />}
         {aba === 'estudo' && <Estudo alunoId={m.id} />}
         {aba === 'calendario' && <CalendarioRevisoes alunoId={m.id} />}
+        {aba === 'planner' && <PlannerDoAluno alunoId={m.id} />}
         {aba === 'plano' && <Plano alunoId={m.id} />}
         {aba === 'contatos' && <Contatos m={m} />}
       </Suspense>
