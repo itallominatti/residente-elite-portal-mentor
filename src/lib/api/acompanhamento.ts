@@ -56,7 +56,7 @@ export interface QuestaoDaProva {
   resultado: ResultadoDaQuestao; anulada: boolean; alternativas: AlternativaDaProva[]; comentario: string | null;
 }
 export interface ProvaDoAluno {
-  tentativa: { id: string; simulado: string; modo: string | null; comecou_em: string; finalizada_em: string | null; nota: number | null; acertos: number; erros: number; em_branco: number; total_de_questoes: number };
+  tentativa: { id: string; exam_id?: string; simulado: string; modo: string | null; comecou_em: string; finalizada_em: string | null; nota: number | null; acertos: number; erros: number; em_branco: number; total_de_questoes: number };
   questoes: QuestaoDaProva[];
 }
 export const getProva = (alunoId: string, tentativaId: string) => request<ProvaDoAluno>(`/mentoring/students/${alunoId}/provas/${tentativaId}/`);

@@ -55,7 +55,9 @@ type Ctx = { user: string; role: string };
 let quem: Ctx = { user: ANA, role: 'mentor' };
 try { const s = sessionStorage.getItem('mock_user'); if (s) quem = JSON.parse(s); } catch { /* sem storage */ }
 
-const escopo = () => quem.role === 'admin' ? ALUNOS : ALUNOS.filter(a => a[2] === quem.user);
+const desvinculados = new Set<string>();
+const audiosMock: Record<string, { id: string; area: string; audio_url: string; duration_seconds: number; uploaded_by_name: string | null; created_at: string }[]> = {};
+const escopo = () => (quem.role === 'admin' ? ALUNOS : ALUNOS.filter(a => a[2] === quem.user)).filter(a => !desvinculados.has(`v-${a[0]}`));
 const json = (body: unknown, status = 200) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const atende = (aluno: string) => quem.role === 'admin' || escopo().some(a => a[0] === aluno);
 
@@ -80,6 +82,30 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
     return json({ mentors: quem.role === 'admin' ? mentors : mentors.filter(m => m.id === quem.user) });
   }
   if (p === '/mentoring/students/') return json({ data: escopo().map(a => ({ id: a[0], full_name: a[1], email: `${a[0].slice(2)}@exemplo.com`, mentorships: [{ mentorship_id: `v-${a[0]}`, mentor_id: a[2], mentor_name: nomeDoMentor[a[2]] }] })), meta: { has_next: false, page: 1, total_pages: 1, count: escopo().length } });
+  const desv = p.match(/^\/mentoring\/students\/([^/]+)\/$/);
+  if (desv && metodo === 'DELETE') {
+    desvinculados.add(desv[1]!);
+    return json(undefined, 204);
+  }
+  const audLista = p.match(/^\/exams\/([^/]+)\/professor-audios\/$/);
+  if (audLista) {
+    const examId = audLista[1]!;
+    if (metodo === 'POST') {
+      const fd = init.body as FormData;
+      const area = String(fd.get('area') ?? 'Clínica Médica');
+      const dur = Number(fd.get('duration_seconds') ?? 12);
+      const novo = { id: `aud-${Date.now()}`, area, audio_url: '', duration_seconds: dur, uploaded_by_name: nomeDoMentor[quem.user] ?? null, created_at: new Date().toISOString() };
+      audiosMock[examId] = [...(audiosMock[examId] ?? []).filter(x => x.area !== area), novo];
+      return json(novo, 201);
+    }
+    return json({ areas: ['Clínica Médica', 'Cirurgia Geral', 'Pediatria', 'Ginecologia e Obstetrícia', 'Medicina Preventiva'], audios: audiosMock[examId] ?? [] });
+  }
+  const audDel = p.match(/^\/exams\/([^/]+)\/professor-audios\/([^/]+)\/$/);
+  if (audDel && metodo === 'DELETE') {
+    const [, examId, audioId] = audDel;
+    audiosMock[examId!] = (audiosMock[examId!] ?? []).filter(x => x.id !== audioId);
+    return json(undefined, 204);
+  }
   if (p === '/mentoring/radar/') {
     const results = escopo().filter(a => RADAR[a[0]]).map(a => ({ id: a[0], nome: a[1], email: '', motivos: RADAR[a[0]]!.map(([codigo, texto]) => ({ codigo, texto })), resumo: ['Semana: 0 de 150 questões', '14 dias: 41 questões, 58% de acerto', 'Revisões: 8 atrasadas, 2 para hoje', 'Último simulado: Simulado Nacional 07, 62%', 'Temas críticos: Sepse, Arritmias'], rascunho: `Oi, ${a[1].split(' ')[0]}! Vi que a semana foi puxada. Quer conversar sobre como reorganizar o plano?`, conversa_id: CONVERSAS[a[0]] ? `t-${a[0]}` : null, ultima_mensagem_do_ramo_em: iso(260), pode_escrever: quem.role !== 'admin' }));
     return json({ gerado_em: iso(2), total_no_escopo: escopo().length, total_em_risco: results.length, pagina: 1, total_de_paginas: 1, results });
@@ -99,7 +125,9 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
     const id = msg[1]!;
     if (msg[2] === 'read') return json(undefined, 204);
     if (metodo === 'POST') { const nova = { id: String(Date.now()), author_id: quem.user, author_name: nomeDoMentor[quem.user], body: JSON.parse(String(init.body)).body, created_at: new Date().toISOString() }; (mensagens[id] ??= []).push(nova); const al = id.slice(2); if (CONVERSAS[al]) CONVERSAS[al] = [0, false, nova.body.slice(0, 80), 0]; return json(nova, 201); }
-    return json({ results: mensagens[id] ?? [] });
+    const after = url.searchParams.get('after');
+    const todas = mensagens[id] ?? [];
+    return json({ results: after ? todas.filter(m => m.created_at > after) : todas });
   }
   if (p === '/revision/calendar-items/') {
     const id = url.searchParams.get('user_id') ?? '';
@@ -121,14 +149,56 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
     const f = results.reduce((x, r) => x + r.total_questions_done, 0), c = results.reduce((x, r) => x + r.total_questions_correct, 0);
     return json({ count: results.length, page: 1, page_size: 50, total_pages: 1, summary: { total_themes: results.length, total_questions_done: f, total_questions_correct: c, overall_accuracy: f ? (c / f) * 100 : 0, total_schedules_completed: 88, total_schedules_pending: 14 }, results });
   }
-  if (p === '/revision/priority-themes/') return json({
-    summary: { critico: 2, prioritario: 2, suporte_secundario: 2, total_evaluated: 14 },
-    levels: [
-      { key: 'critico', title: 'Crítico', count: 2, themes: [{ theme_id: 't1', theme_name: 'Sepse', theme_weight: 'A', category_name: 'Clínica Médica', total_questions_done: 38, total_questions_correct: 16, overall_accuracy: 41 }, { theme_id: 't2', theme_name: 'Arritmias', theme_weight: 'A', category_name: 'Clínica Médica', total_questions_done: 44, total_questions_correct: 21, overall_accuracy: 48 }] },
-      { key: 'prioritario', title: 'Prioritário', count: 2, themes: [{ theme_id: 't3', theme_name: 'Trauma', theme_weight: 'A', category_name: 'Cirurgia', total_questions_done: 30, total_questions_correct: 19, overall_accuracy: 63 }, { theme_id: 't4', theme_name: 'Bronquiolite', theme_weight: 'B', category_name: 'Pediatria', total_questions_done: 24, total_questions_correct: 14, overall_accuracy: 58 }] },
-      { key: 'suporte_secundario', title: 'Suporte secundário', count: 2, themes: [{ theme_id: 't5', theme_name: 'Apendicite', theme_weight: 'B', category_name: 'Cirurgia', total_questions_done: 22, total_questions_correct: 16, overall_accuracy: 73 }, { theme_id: 't6', theme_name: 'Pré-eclâmpsia', theme_weight: 'A', category_name: 'Ginecologia e Obstetrícia', total_questions_done: 28, total_questions_correct: 21, overall_accuracy: 75 }] },
-    ],
-  });
+  if (p === '/revision/priority-themes/') {
+    const id = url.searchParams.get('user_id') ?? '';
+    if (id && !atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+    const busca = (url.searchParams.get('name') ?? '').trim().toLowerCase();
+    const cat = url.searchParams.get('category_id') ?? '';
+    const filtrar = <T extends { theme_name: string; category_id: string }>(arr: T[]) =>
+      arr.filter(t => (!busca || t.theme_name.toLowerCase().includes(busca)) && (!cat || t.category_id === cat));
+    const crit = filtrar([
+      { theme_id: 'Sepse', theme_name: 'Sepse', theme_weight: 'A', category_id: 'Clínica Médica', category_name: 'Clínica Médica', total_questions_done: 38, total_questions_correct: 16, overall_accuracy: 42, current_stage: 'segunda', next_scheduled_date: iso(-48) },
+      { theme_id: 'Arritmias', theme_name: 'Arritmias', theme_weight: 'A', category_id: 'Clínica Médica', category_name: 'Clínica Médica', total_questions_done: 44, total_questions_correct: 21, overall_accuracy: 48, current_stage: 'terceira', next_scheduled_date: iso(-96) },
+    ]);
+    const prio = filtrar([
+      { theme_id: 'Trauma', theme_name: 'Trauma', theme_weight: 'A', category_id: 'Cirurgia', category_name: 'Cirurgia', total_questions_done: 30, total_questions_correct: 19, overall_accuracy: 63, current_stage: 'segunda', next_scheduled_date: iso(-72) },
+      { theme_id: 'Bronquiolite', theme_name: 'Bronquiolite', theme_weight: 'B', category_id: 'Pediatria', category_name: 'Pediatria', total_questions_done: 24, total_questions_correct: 14, overall_accuracy: 58, current_stage: 'primeira', next_scheduled_date: iso(-120) },
+    ]);
+    const sup = filtrar([
+      { theme_id: 'Apendicite', theme_name: 'Apendicite', theme_weight: 'B', category_id: 'Cirurgia', category_name: 'Cirurgia', total_questions_done: 22, total_questions_correct: 16, overall_accuracy: 73, current_stage: 'terceira', next_scheduled_date: null },
+      { theme_id: 'Pré-eclâmpsia', theme_name: 'Pré-eclâmpsia', theme_weight: 'A', category_id: 'Ginecologia e Obstetrícia', category_name: 'Ginecologia e Obstetrícia', total_questions_done: 28, total_questions_correct: 21, overall_accuracy: 75, current_stage: 'quarta', next_scheduled_date: null },
+    ]);
+    return json({
+      summary: { total_themes: 15, total_evaluated: 14, total_insufficient_data: 1, critico: crit.length, prioritario: prio.length, suporte_secundario: sup.length, min_questions: 10 },
+      levels: [
+        { key: 'critico', title: 'Nível Crítico', subtitle: 'URGÊNCIA MÁXIMA', description: 'Temas de alta/média prevalência com desempenho perigoso. Se não corrigir, comprometem a aprovação.', suggested_action: 'Pare e faça uma revisão teórica e aumente o número de questões; faça em uma RP extra isolada.', count: crit.length, page: 1, page_size: 6, total_pages: 1, themes: crit },
+        { key: 'prioritario', title: 'Nível Prioritário', subtitle: 'MARGEM DE APROVAÇÃO', description: 'Temas importantes ainda abaixo da meta segura. Consolidar agora garante pontos decisivos.', suggested_action: 'Aumente o volume de questões na próxima revisão agendada e revise os erros recorrentes.', count: prio.length, page: 1, page_size: 6, total_pages: 1, themes: prio },
+        { key: 'suporte_secundario', title: 'Suporte Secundário', subtitle: 'MANUTENÇÃO', description: 'Temas em evolução estável que pedem manutenção no ritmo das revisões espaçadas.', suggested_action: 'Mantenha o calendário normal de revisões espaçadas.', count: sup.length, page: 1, page_size: 6, total_pages: 1, themes: sup },
+      ],
+    });
+  }
+  if (p === '/themes/') {
+    const id = url.searchParams.get('user') ?? '';
+    if (id && !atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+    const busca = (url.searchParams.get('name') ?? '').trim().toLowerCase();
+    const cat = url.searchParams.get('category_id') ?? '';
+    const peso = url.searchParams.get('weight') ?? '';
+    const page = Math.max(1, Number(url.searchParams.get('page') ?? 1));
+    const pageSize = Math.max(1, Number(url.searchParams.get('page_size') ?? 10));
+    const base = [
+      { id: 'Sepse', name: 'Sepse', category_id: 'Clínica Médica', weight: 'A' },
+      { id: 'Arritmias', name: 'Arritmias', category_id: 'Clínica Médica', weight: 'A' },
+      { id: 'Pneumonia', name: 'Pneumonia', category_id: 'Clínica Médica', weight: 'B' },
+      { id: 'Trauma', name: 'Trauma', category_id: 'Cirurgia', weight: 'A' },
+      { id: 'Apendicite', name: 'Apendicite', category_id: 'Cirurgia', weight: 'B' },
+      { id: 'Bronquiolite', name: 'Bronquiolite', category_id: 'Pediatria', weight: 'B' },
+      { id: 'Pré-eclâmpsia', name: 'Pré-eclâmpsia', category_id: 'Ginecologia e Obstetrícia', weight: 'A' },
+    ].map(t => ({ ...t, user_id: id || 'a-rafael', created_at: iso(400), updated_at: iso(10) }));
+    const filtrados = base.filter(t => (!busca || t.name.toLowerCase().includes(busca)) && (!cat || t.category_id === cat) && (!peso || t.weight === peso));
+    const totalPages = Math.max(1, Math.ceil(filtrados.length / pageSize));
+    const fatia = filtrados.slice((page - 1) * pageSize, page * pageSize);
+    return json({ data: fatia, meta: { count: filtrados.length, has_next: page < totalPages, has_previous: page > 1, page, page_size: pageSize, total_pages: totalPages } });
+  }
   const ctxMock = { quem, alunos: ALUNOS, nomeDoMentor, atende, escopo, json, agora: Date.now() };
   if (p === '/revision/schedules/') {
     const id = url.searchParams.get('user_id') ?? '';

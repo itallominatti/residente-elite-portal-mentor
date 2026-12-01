@@ -67,7 +67,7 @@ export async function request<T>(endpoint: string, init: RequestInit = {}, opcoe
   const metodo = (init.method ?? 'GET').toUpperCase();
   if (somenteLeitura && !opcoes.semVerComo && metodo !== 'GET' && metodo !== 'HEAD') throw new ReadOnlyError();
   const headers = new Headers(init.headers as HeadersInit);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (sessaoDeVerComo && !opcoes.semVerComo) headers.set('X-Ver-Como', sessaoDeVerComo);
   const r = await fetchWithAuth(`${API_BASE_URL}${endpoint}`, { ...init, headers });
   if (!r.ok) {

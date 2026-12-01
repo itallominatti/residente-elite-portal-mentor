@@ -8,7 +8,7 @@
  *   novo    -> sem motivo e sem nenhuma conversa ainda (falta o primeiro contato)
  *   ok      -> o resto
  */
-import type { AlunoDaCarteira, AlunoNoRadar, Motivo } from '@/lib/api/mentoring';
+import type { AlunoDaCarteira, AlunoNoRadar, Motivo, Vinculo } from '@/lib/api/mentoring';
 import type { Conversa } from '@/lib/api/chat';
 import type { AlunoComIndicadores, Indicadores } from '@/lib/api/acompanhamento';
 
@@ -18,7 +18,7 @@ export const ROTULO_DA_SITUACAO: Record<Situacao, string> = { alerta: 'Em alerta
 export const TOM_DA_SITUACAO: Record<Situacao, 'bad' | 'amber' | 'blue' | 'ok'> = { alerta: 'bad', atencao: 'amber', novo: 'blue', ok: 'ok' };
 
 export interface Mentorando {
-  id: string; nome: string; email: string; mentores: string[];
+  id: string; nome: string; email: string; mentores: string[]; vinculos: Vinculo[];
   situacao: Situacao; motivos: Motivo[]; resumo: string[]; rascunho: string;
   conversaId: string | null; podeEscrever: boolean;
   esperandoDesde: string | null; naoLidas: number;
@@ -56,6 +56,7 @@ export function montarCarteira(alunos: AlunoDaCarteira[], radar: AlunoNoRadar[],
     return {
       id: a.id, nome: a.full_name || r?.nome || a.email, email: a.email,
       mentores: a.mentorships.map(v => v.mentor_name),
+      vinculos: a.mentorships,
       situacao: situacaoDe(motivos, temConversa), motivos, resumo: r?.resumo ?? [], rascunho: r?.rascunho ?? '',
       conversaId: c?.id ?? r?.conversa_id ?? null,
       podeEscrever: c?.can_write === true || r?.pode_escrever === true,

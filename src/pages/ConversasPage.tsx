@@ -8,7 +8,7 @@ import { CarteiraVazia } from '@/components/Carteira';
 import { useCarteira, useConversas } from '@/hooks/useCarteira';
 import { useEscopo } from '@/contexts/EscopoContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { enviarMensagem, listarMensagens, marcarLida, type Conversa, type Mensagem } from '@/lib/api/chat';
+import { abrirConversa, enviarMensagem, listarMensagens, marcarLida, type Conversa, type Mensagem } from '@/lib/api/chat';
 import { dataCurta, haQuanto } from '@/lib/format';
 import { FUSO } from '@/config';
 
@@ -17,10 +17,25 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZo
 
 export default function ConversasPage() {
   const { threadId } = useParams();
+  const { somenteLeitura } = useEscopo();
+  const nav = useNavigate();
+  const qc = useQueryClient();
   const { conversas, isLoading, error, refetch } = useConversas();
   const { contagem, pronto, mentorandos } = useCarteira();
   const [busca, setBusca] = useState('');
   const [injetar, setInjetar] = useState<{ texto: string; conversaId: string } | null>(null);
+  const [abrindoAlunoId, setAbrindoAlunoId] = useState<string | null>(null);
+
+  const abrir = useMutation({
+    mutationFn: (studentId: string) => abrirConversa(studentId),
+    onMutate: id => setAbrindoAlunoId(id),
+    onSuccess: c => {
+      qc.invalidateQueries({ queryKey: ['conversas'] });
+      nav(`/conversas/${c.id}`);
+    },
+    onSettled: () => setAbrindoAlunoId(null),
+  });
+
   const ativa = conversas.find(c => c.id === threadId) ?? null;
   const filtradas = useMemo(() => {
     const t = busca.trim().toLowerCase();
@@ -33,9 +48,12 @@ export default function ConversasPage() {
   const aIniciar = useMemo(() => {
     const t = busca.trim().toLowerCase();
     const comThread = new Set(conversas.filter(c => c.id).map(c => c.student_id));
-    const mapa = new Map<string, { student_id: string; student_name: string }>();
-    for (const c of conversas) if (!c.id) mapa.set(c.student_id, c);
-    for (const x of mentorandos) if (!comThread.has(x.id)) mapa.set(x.id, { student_id: x.id, student_name: x.nome });
+    const mapa = new Map<string, { student_id: string; student_name: string; podeAbrir: boolean }>();
+    for (const c of conversas) if (!c.id) mapa.set(c.student_id, { student_id: c.student_id, student_name: c.student_name, podeAbrir: c.can_write !== false });
+    for (const x of mentorandos) if (!comThread.has(x.id)) {
+      const ja = mapa.get(x.id);
+      mapa.set(x.id, { student_id: x.id, student_name: x.nome, podeAbrir: ja ? ja.podeAbrir : x.podeEscrever });
+    }
     return [...mapa.values()].filter(c => !t || c.student_name.toLowerCase().includes(t)).sort((a, b) => a.student_name.localeCompare(b.student_name, 'pt-BR'));
   }, [conversas, mentorandos, busca]);
   const m = ativa ? mentorandos.find(x => x.id === ativa.student_id) : undefined;
@@ -48,11 +66,41 @@ export default function ConversasPage() {
             <div className="stack-s" style={{ padding: '12px 12px 4px' }}>
               <span className="input"><Search size={16} aria-hidden /><input type="search" placeholder="Buscar conversa" aria-label="Buscar conversa" value={busca} onChange={e => setBusca(e.target.value)} /></span>
               <p className="t-small muted"><ArrowDownWideNarrow size={13} className="ic inline" aria-hidden /> Quem espera há mais tempo, primeiro.</p>
+              {abrir.error && <p className="t-small c-bad" role="alert">{(abrir.error as Error).message}</p>}
             </div>
             <div className="ib-list">
               {comConversa.map(c => <ItemDaCaixa key={c.id} c={c} on={c.id === threadId} />)}
-              {aIniciar.length > 0 && <><div className="grp-h" style={{ padding: '10px 14px 4px' }}><span className="t-label">Sem conversa ainda</span><span className="t-small-strong muted">{aIniciar.length}</span></div>
-                {aIniciar.map(c => <Link key={c.student_id} className="ib" to={`/mentorandos/${c.student_id}`}><Avatar nome={c.student_name} id={c.student_id} size={34} /><span className="row-t"><span className="t-strong trunc">{c.student_name}</span><span className="t-small muted">abrir pelo perfil</span></span></Link>)}</>}
+              {aIniciar.length > 0 && (
+                <>
+                  <div className="grp-h" style={{ padding: '10px 14px 4px' }}>
+                    <span className="t-label">Sem conversa ainda</span>
+                    <span className="t-small-strong muted">{aIniciar.length}</span>
+                  </div>
+                  {aIniciar.map(c => (!somenteLeitura && c.podeAbrir ? (
+                    <button
+                      key={c.student_id}
+                      type="button"
+                      className="ib ib-btn"
+                      disabled={abrir.isPending}
+                      onClick={() => abrir.mutate(c.student_id)}
+                    >
+                      <Avatar nome={c.student_name} id={c.student_id} size={34} />
+                      <span className="row-t">
+                        <span className="t-strong trunc">{c.student_name}</span>
+                        <span className="t-small muted">{abrindoAlunoId === c.student_id ? 'Abrindo conversa…' : 'Iniciar conversa'}</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <Link key={c.student_id} className="ib" to={`/mentorandos/${c.student_id}`}>
+                      <Avatar nome={c.student_name} id={c.student_id} size={34} />
+                      <span className="row-t">
+                        <span className="t-strong trunc">{c.student_name}</span>
+                        <span className="t-small muted">abrir pelo perfil</span>
+                      </span>
+                    </Link>
+                  )))}
+                </>
+              )}
               {!comConversa.length && !aIniciar.length && <p className="empty-row t-small muted">Nenhuma conversa encontrada.</p>}
             </div>
           </aside>
@@ -76,9 +124,19 @@ function ItemDaCaixa({ c, on }: { c: Conversa; on: boolean }) {
     <Link className={`ib${on ? ' on' : ''}`} to={`/conversas/${c.id}`} aria-current={on ? 'page' : undefined}>
       <Avatar nome={c.student_name} id={c.student_id} size={38} status={m?.situacao} />
       <span className="row-t">
-        <span className="hrow"><span className="t-strong trunc grow">{c.student_name}</span>{c.unread_count > 0 && <i className="unread" aria-label={`${c.unread_count} não lidas`} />}</span>
+        <span className="hrow">
+          <span className="t-strong trunc grow">{c.student_name}</span>
+          {c.unread_count > 0 && (
+            <span className="badge bad" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</span>
+          )}
+        </span>
         <span className="t-small muted trunc">{c.last_message_preview || 'Sem mensagens'}</span>
-        {c.last_message_author_is_student && c.last_message_at && <span className="t-tiny c-amber">esperando {haQuanto(c.last_message_at)}</span>}
+        <span className="hrow wrap" style={{ gap: 6 }}>
+          {c.mentor_name && <span className="t-tiny muted trunc">mentor: {c.mentor_name}</span>}
+          {c.last_message_author_is_student && c.last_message_at && (
+            <span className="t-tiny c-amber">· esperando {haQuanto(c.last_message_at)}</span>
+          )}
+        </span>
       </span>
     </Link>
   );
@@ -96,7 +154,31 @@ function Conversa({ c, injetar }: { c: Conversa; injetar: { texto: string; conve
   const [deModelo, setDeModelo] = useState(false);
   const podeEscrever = !somenteLeitura && c.can_write === true;
 
-  const msgs = useQuery({ queryKey: ['mensagens', c.id], queryFn: () => listarMensagens(c.id!), refetchInterval: POLL_MS, refetchIntervalInBackground: false });
+  // Carga inicial completa da conversa; atualizações subsequentes buscam só mensagens novas via `?after=`.
+  const msgs = useQuery({ queryKey: ['mensagens', c.id], queryFn: () => listarMensagens(c.id!), staleTime: Infinity });
+
+  useEffect(() => {
+    if (!c.id) return;
+    let ativo = true;
+    const buscarNovas = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const atuais = qc.getQueryData<Mensagem[]>(['mensagens', c.id]);
+      if (!atuais) return;
+      const ultima = atuais[atuais.length - 1]?.created_at;
+      try {
+        const novas = await listarMensagens(c.id!, ultima);
+        if (!ativo || !novas.length) return;
+        qc.setQueryData<Mensagem[]>(['mensagens', c.id], (prev = []) => {
+          const ids = new Set(prev.map(x => x.id));
+          const adicionadas = novas.filter(x => !ids.has(x.id));
+          return adicionadas.length ? [...prev, ...adicionadas] : prev;
+        });
+        qc.invalidateQueries({ queryKey: ['conversas'] });
+      } catch { /* erro transitório no polling: tenta no próximo ciclo */ }
+    };
+    const timer = window.setInterval(buscarNovas, POLL_MS);
+    return () => { ativo = false; window.clearInterval(timer); };
+  }, [c.id, qc]);
 
   // Rascunho vindo do radar (estado da navegação). Lido uma vez e tirado do histórico.
   useEffect(() => {
@@ -122,7 +204,7 @@ function Conversa({ c, injetar }: { c: Conversa; injetar: { texto: string; conve
   const enviar = useMutation({
     mutationFn: (body: string) => enviarMensagem(c.id!, body),
     onSuccess: (nova: Mensagem) => {
-      qc.setQueryData<Mensagem[]>(['mensagens', c.id], (a = []) => [...a, nova]);
+      qc.setQueryData<Mensagem[]>(['mensagens', c.id], (a = []) => (a.some(x => x.id === nova.id) ? a : [...a, nova]));
       qc.invalidateQueries({ queryKey: ['conversas'] });
       setTexto(''); setDeModelo(false);
     },

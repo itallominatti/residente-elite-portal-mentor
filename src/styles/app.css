@@ -181,3 +181,63 @@ button.sb-i { width: 100%; text-align: left; }
 .rt th, .rt td { border: 1px solid var(--line); padding: 4px 8px; font-size: 13px; }
 .rt ul, .rt ol { margin: 0 0 8px; padding-left: 20px; }
 .link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--teal); text-decoration: underline; cursor: pointer; }
+
+
+/* Aba Prioritários (matriz de intervenção tática, paridade com o admin-hub) */
+.prio-sec { border-left: 4px solid var(--line); }
+.prio-sec-critico { border-left-color: #ef4444; }
+.prio-sec-prioritario { border-left-color: #f97316; }
+.prio-sec-suporte { border-left-color: #3b82f6; }
+.prio-dica { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--soft, #f4f7f8); border: 1px solid var(--line); }
+.prio-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .prio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .prio-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.prio-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* Aba Calendário (Temas de Estudo, calendário mensal e lista de revisões com sugestão inline) */
+.temas-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 720px) { .temas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tema-box { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; cursor: pointer; font: inherit; color: var(--ink); transition: border-color .15s, background .15s; min-width: 0; }
+.tema-box:hover { border-color: var(--teal); background: var(--soft, #f7fafb); }
+.tema-contato { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--soft, #f7fafb); }
+.rev-next { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid rgba(234, 179, 8, .35); background: rgba(234, 179, 8, .08); border-radius: 10px; padding: 10px 12px; }
+.rev-next.atrasada { border-color: rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .07); }
+
+.ag-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--card); }
+.ag-box.feita { border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .06); }
+.ag-box.atrasada { border-color: rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .06); }
+.ag-box.pendente { border-color: rgba(234, 179, 8, .35); background: rgba(234, 179, 8, .06); }
+.ag-box.isolada { border-color: rgba(139, 92, 246, .35); background: rgba(139, 92, 246, .06); }
+.ag-tema-btn { border: 0; background: none; padding: 0; display: flex; align-items: flex-start; gap: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; min-width: 0; flex: 1; }
+.ag-tema-btn:hover .t-small-strong { color: var(--teal); text-decoration: underline; }
+.ag-sug-input { max-width: 92px; padding: 3px 8px; }
+.ag-sug-input input { font-size: 12px; padding: 2px 0; }
+.rev-lista-scroll { max-height: 460px; overflow-y: auto; padding-right: 2px; }
+
+.cal-mes { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 0 auto; width: 100%; }
+.cal-mes-head, .cal-mes-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-mes-dia { height: 34px; border-radius: 8px; border: 1px solid transparent; background: none; font: 600 13px/1 var(--f-text); color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+.cal-mes-dia:hover { background: var(--soft, #f0f4f6); }
+.cal-mes-dia.fora { opacity: .38; }
+.cal-mes-dia.agendada { background: rgba(37, 107, 128, .18); color: var(--teal); font-weight: 700; }
+.cal-mes-dia.concluida { background: rgba(34, 197, 94, .2); color: #15803d; font-weight: 700; }
+.cal-mes-dia.atrasada { background: rgba(239, 68, 68, .18); color: #b91c1c; font-weight: 700; }
+.cal-mes-dia.com-itens { box-shadow: inset 0 0 0 2px rgba(139, 92, 246, .75); }
+.cal-mes-dia.hoje { border-color: var(--teal); }
+.cal-mes-dia.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cal-mes-legenda { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-top: 4px; }
+.cal-mes-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-mes-legenda .leg { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.cal-mes-legenda .leg.agendada { background: rgba(37, 107, 128, .35); }
+.cal-mes-legenda .leg.concluida { background: rgba(34, 197, 94, .4); }
+.cal-mes-legenda .leg.atrasada { background: rgba(239, 68, 68, .4); }
+.cal-mes-legenda .leg.itens { box-shadow: inset 0 0 0 2px rgba(139, 92, 246, .8); background: transparent; }
+
+
+/* Botão na lista de conversas (iniciar conversa em 1 clique) e áudios por área no simulado */
+.ib-btn { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ib-btn:disabled { opacity: .6; cursor: wait; }
+.audio-sec { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--soft, #f7fafb); }
+.audio-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 720px) { .audio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.audio-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }

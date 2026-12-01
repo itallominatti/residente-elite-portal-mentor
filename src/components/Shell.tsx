@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarClock, CalendarDays, Sparkles, Eye, ExternalLink, House, Lock, LogOut, MessageSquare, Radar, ScrollText, Users, UsersRound, Briefcase, type LucideProps } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarClock, CalendarDays, Sparkles, Eye, ExternalLink, House, Lock, LogOut, MessageSquare, Moon, Radar, ScrollText, Sun, Users, UsersRound, Briefcase, type LucideProps } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import logo from '@/assets/logo.png';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +12,7 @@ import { hojeLongo } from '@/lib/format';
 import { listarPendencias } from '@/lib/api/acompanhamento';
 import { pedemAtencao } from '@/lib/agenda';
 import { deveMostrarOnboarding, marcarOnboardingConcluido, onboardingConcluido } from '@/lib/onboarding';
+import { alternarTema, lerTema, type Tema } from '@/lib/tema';
 import { FEATURES } from '@/config';
 
 type Icon = ComponentType<LucideProps>;
@@ -41,6 +42,8 @@ export function Shell({ title, sub, back, children, noTabs }: { title: string; s
   const viewas = !!verComo;
   const [guiaAberto, setGuiaAberto] = useState(false);
   const [dispensado, setDispensado] = useState(false);
+  const [tema, setTema] = useState<Tema>(() => lerTema());
+  const trocarTema = () => setTema(t => alternarTema(t));
   const mostrarGuiaAutomatico = !dispensado && deveMostrarOnboarding({
     userId: user?.id, temCarteira, verComo: viewas, concluido: onboardingConcluido(user?.id),
   });
@@ -107,6 +110,7 @@ export function Shell({ title, sub, back, children, noTabs }: { title: string; s
               ? <button type="button" className="sb-i" onClick={() => { usarMinhaCarteira(false); nav('/admin/mentores'); }}><ArrowLeft size={18} aria-hidden /><span>Voltar ao painel admin</span></button>
               : <button type="button" className="sb-i" onClick={() => { usarMinhaCarteira(true); nav('/'); }}><Briefcase size={18} aria-hidden /><span>Minha carteira</span></button>)}
             {temCarteira && !viewas && <button type="button" className="sb-i dim" onClick={() => setGuiaAberto(true)}><BookOpen size={18} aria-hidden /><span>Guia do portal</span></button>}
+            <button type="button" className="sb-i dim" onClick={trocarTema}>{tema === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}<span>{tema === 'dark' ? 'Tema claro' : 'Tema escuro'}</span></button>
             {isAdmin && <a className="sb-i dim" href="https://admin.residente-elite.com" target="_blank" rel="noreferrer"><ExternalLink size={18} aria-hidden /><span>Abrir o admin-hub</span></a>}
             <button type="button" className="sb-i dim" onClick={sair}><LogOut size={18} aria-hidden /><span>Sair</span></button>
           </div>
@@ -116,6 +120,7 @@ export function Shell({ title, sub, back, children, noTabs }: { title: string; s
             {back && <Link className="ibtn plain" to={back} aria-label="Voltar"><ArrowLeft size={18} aria-hidden /></Link>}
             <span className="grow"><h1 className={back ? 't-title trunc' : undefined}>{title}</h1>{sub && <span className="sub">{sub}</span>}</span>
             {temCarteira && !viewas && <button type="button" className="ibtn plain" onClick={() => setGuiaAberto(true)} aria-label="Abrir guia do portal"><BookOpen size={18} aria-hidden /></button>}
+            <button type="button" className="ibtn plain" onClick={trocarTema} aria-label={tema === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}>{tema === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</button>
             <button type="button" className="av-btn" onClick={sair} aria-label="Sair da conta"><Avatar nome={nome || user?.email || '?'} id={user?.id} size={32} /></button>
           </header>
           <header className="dtop">

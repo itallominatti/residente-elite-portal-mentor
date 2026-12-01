@@ -40,3 +40,20 @@
 .tone-muted { --fg: var(--ink2); --bg: var(--soft); }
 .tone-dark { --fg: #fff; --bg: var(--dark); }
 .tone-white { --fg: var(--ink); --bg: var(--card); }
+
+
+/* Tema escuro (acionado pelo alternador no rodapé da barra lateral) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --teal: #49a4be; --teal-d: #62bbd4; --teal-s: rgba(73, 164, 190, .18);
+  --amber: #f5b952; --amber-t: #fbcf7d; --amber-s: rgba(245, 185, 82, .18);
+  --ink: #e7f1f4; --ink2: rgba(231, 241, 244, .76); --ink3: rgba(231, 241, 244, .58);
+  --desk: #0b161c; --soft: #13232c; --card: #101e26; --dark: #1d3542;
+  --line: rgba(231, 241, 244, .12); --track: rgba(231, 241, 244, .12);
+  --ok: #3cc67d; --ok-t: #6be09f; --ok-s: rgba(60, 198, 125, .16);
+  --bad: #f06a6a; --bad-t: #ff9494; --bad-s: rgba(240, 106, 106, .16);
+  --blue: #5ea5e6; --blue-t: #8ec3f4; --blue-s: rgba(94, 165, 230, .18);
+  --violet: #a78bfa; --violet-t: #c4b5fd; --violet-s: rgba(167, 139, 250, .18);
+  --viewas: #fde09b; --viewas-bg: #3b2809; --viewas-line: #8f6218;
+  --shadow-pop: 0 18px 36px -12px rgba(0, 0, 0, .75);
+}

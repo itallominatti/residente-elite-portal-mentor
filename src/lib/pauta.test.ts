@@ -5,7 +5,7 @@ import type { Contato, Objetivo, Pendencia } from '@/lib/api/acompanhamento';
 
 const AGORA = Date.parse('2026-11-18T15:00:00Z');
 const aluno = (extra: Partial<Mentorando> = {}): Mentorando => ({
-  id: 'a1', nome: 'Rafael', email: '', mentores: [], situacao: 'alerta', motivos: [], resumo: [], rascunho: '', conversaId: null, podeEscrever: true,
+  id: 'a1', nome: 'Rafael', email: '', mentores: [], vinculos: [], situacao: 'alerta', motivos: [], resumo: [], rascunho: '', conversaId: null, podeEscrever: true,
   esperandoDesde: null, naoLidas: 0, ultimaMensagemDoRamo: null, ultimaMensagemEm: null, previa: '', indicadores: null, ...extra,
 });
 const contato = (extra: Partial<Contato> = {}): Contato => ({

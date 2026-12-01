@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ApiError, ReadOnlyError } from '@/lib/http';
+import { aplicarTema, lerTema } from '@/lib/tema';
 import App from '@/App';
 import '@/styles/tokens.css';
 import '@/styles/base.css';
@@ -27,6 +28,8 @@ if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === 'true') {
   const { instalarApiFalsa } = await import('@/mocks/api');
   instalarApiFalsa();
 }
+
+aplicarTema(lerTema());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

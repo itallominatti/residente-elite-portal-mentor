@@ -5,7 +5,7 @@
  *
  * - `calendar-items` e `students/<id>/resets` checam "quem atende o aluno"
  *   (`pode_acompanhar_aluno`): o mentor lê os da carteira; fora dela, 403.
- * - `evolution`, `priority-themes` e `schedules` usam `aluno_alvo`. Até o
+ * - `evolution`, `priority-themes`, `themes` e `schedules` usam `aluno_alvo`. Até o
  *   commit `226cc1e` do back-end (main), só honravam
  *   `?user_id=` para admin e devolviam ao mentor os dados DELE MESMO, em
  *   silêncio; a partir dele, o mentor lê quem atende e leva 403 fora do ramo. Por
@@ -31,8 +31,8 @@ export interface ContatoDaRevisao {
   accuracy_percentage: number; notes?: string;
 }
 export interface TemaDaEvolucao {
-  theme_id: string; theme_name: string; theme_weight?: string; category_name: string;
-  total_questions_done: number; total_questions_correct: number; overall_accuracy: number;
+  theme_id: string; theme_name: string; theme_weight?: string; category_id?: string; category_name: string;
+  total_contacts?: number; total_questions_done: number; total_questions_correct: number; overall_accuracy: number;
   current_stage: string; next_scheduled_date?: string | null; contacts: ContatoDaRevisao[];
 }
 export interface ResumoDaEvolucao { total_themes: number; total_questions_done: number; total_questions_correct: number; overall_accuracy: number; total_schedules_completed: number; total_schedules_pending: number }
@@ -51,14 +51,54 @@ export async function getEvolucao(alunoId: string): Promise<Evolucao> {
   return { summary: resumo ?? { total_themes: 0, total_questions_done: 0, total_questions_correct: 0, overall_accuracy: 0, total_schedules_completed: 0, total_schedules_pending: 0 }, temas };
 }
 
+export type ChaveDePrioridade = 'critico' | 'prioritario' | 'suporte_secundario';
+
 export interface TemaPrioritario {
-  theme_id: string; theme_name: string; theme_weight?: string; category_name: string;
+  theme_id: string; theme_name: string; theme_weight?: string; category_id?: string | null; category_name: string;
   total_questions_done: number; total_questions_correct?: number; overall_accuracy: number;
   current_stage?: string; next_scheduled_date?: string | null;
 }
-export interface NivelDePrioridade { key: 'critico' | 'prioritario' | 'suporte_secundario'; title: string; count: number; themes: TemaPrioritario[] }
-export const getTemasPrioritarios = (alunoId: string) =>
-  request<{ summary: { critico: number; prioritario: number; suporte_secundario: number; total_evaluated: number }; levels: NivelDePrioridade[] }>(`/revision/priority-themes/${qs({ user_id: alunoId })}`);
+export interface NivelDePrioridade {
+  key: ChaveDePrioridade; title: string; subtitle?: string; description?: string; suggested_action?: string;
+  count: number; page?: number; page_size?: number; total_pages?: number; themes: TemaPrioritario[];
+}
+export interface ResumoDePrioridade {
+  total_themes?: number; total_evaluated: number; total_insufficient_data?: number;
+  critico: number; prioritario: number; suporte_secundario: number; min_questions?: number;
+}
+export interface MatrizDePrioridade { summary: ResumoDePrioridade; levels: NivelDePrioridade[] }
+export interface FiltrosDePrioridade {
+  name?: string; category_id?: string;
+  critico_page?: number; prioritario_page?: number; suporte_secundario_page?: number;
+}
+export const getTemasPrioritarios = (alunoId: string, filtros?: FiltrosDePrioridade) =>
+  request<MatrizDePrioridade>(`/revision/priority-themes/${qs({
+    user_id: alunoId,
+    name: filtros?.name || undefined,
+    category_id: filtros?.category_id || undefined,
+    critico_page: filtros?.critico_page,
+    prioritario_page: filtros?.prioritario_page,
+    suporte_secundario_page: filtros?.suporte_secundario_page,
+  })}`);
+
+export interface TemaDaRevisao {
+  id: string; user_id: string; category_id: string; name: string; weight: string;
+  created_at: string; updated_at: string;
+}
+export interface PaginaDeTemas {
+  data: TemaDaRevisao[];
+  meta: { count: number; has_next: boolean; has_previous: boolean; page: number; page_size: number; total_pages: number };
+}
+export interface FiltrosDeTemas { name?: string; category_id?: string; weight?: string; page?: number; page_size?: number }
+export const getTemasDoAluno = (alunoId: string, filtros?: FiltrosDeTemas) =>
+  request<PaginaDeTemas>(`/themes/${qs({
+    user: alunoId,
+    page: filtros?.page ?? 1,
+    page_size: filtros?.page_size ?? 10,
+    name: filtros?.name || undefined,
+    category_id: filtros?.category_id || undefined,
+    weight: filtros?.weight || undefined,
+  })}`);
 
 export interface Agendamento {
   id: string; theme_id?: string; theme_name: string; category_name?: string | null; stage: string;

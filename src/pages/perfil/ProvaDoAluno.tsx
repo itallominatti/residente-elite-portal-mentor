@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, MinusCircle, XCircle } from 'lucide-react';
 import { Btn, Card, ErrorBox, Loading, Pill } from '@/components/ui';
+import { AudiosDoSimulado } from '@/components/AudiosDoSimulado';
 import { getProva, type QuestaoDaProva, type ResultadoDaQuestao } from '@/lib/api/acompanhamento';
 import { dataHora } from '@/lib/format';
 import { sanitizarTextoRico, textoPuro } from '@/lib/richText';
@@ -54,6 +55,7 @@ export default function ProvaDoAluno({ alunoId, tentativaId, fechar }: { alunoId
         {contagem.em_branco > 0 && <Pill tone="muted">{contagem.em_branco} em branco</Pill>}
         <span className="t-small muted">de {t.total_de_questoes} questões</span>
       </div>
+      {t.exam_id && <AudiosDoSimulado examId={t.exam_id} alunoId={alunoId} />}
       <div className="hrow wrap between">
         <div className="chips" role="group" aria-label="Filtrar por resultado">
           {(Object.keys(ROTULO) as Filtro[]).map(k => (k === 'em_branco' && !contagem.em_branco ? null : (

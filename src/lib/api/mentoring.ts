@@ -24,6 +24,17 @@ export const getCarteira = () => todasAsPaginas<AlunoDaCarteira>(async p => {
   return { itens: r.data ?? [], temProxima: !!r.meta?.has_next };
 });
 
+/** Remove um vínculo aluno-mentor (`DELETE /mentoring/students/<mentorship_id>/`). Mentor só remove os próprios; submentor recebe 403. */
+export const desvincularAluno = (mentorshipId: string) =>
+  request<void>(`/mentoring/students/${mentorshipId}/`, { method: 'DELETE' });
+
+/** Vincula um aluno a um mentor (`POST /mentoring/students/`). Mentor só vincula a si mesmo; submentor recebe 403. */
+export const vincularAluno = (mentorId: string, studentId: string) =>
+  request<Vinculo>('/mentoring/students/', {
+    method: 'POST',
+    body: JSON.stringify({ mentor_id: mentorId, student_id: studentId }),
+  });
+
 // ---------- radar ----------
 export type CodigoDoMotivo = 'sem_questoes_7d' | 'meta_baixa_2_semanas' | 'revisoes_atrasadas' | 'queda_de_acerto' | 'simulado_abandonado';
 export interface Motivo { codigo: CodigoDoMotivo | string; texto: string }

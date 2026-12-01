@@ -95,10 +95,10 @@ function MeuRamo() {
   return (
     <Card title="Ramo" sub="antes: tela Árvore" icon={Network}>
       <div className="list">
-        <div className="row"><Avatar nome={ramo.full_name} id={ramo.id} size={32} /><span className="row-t"><span className="t-strong">{ramo.full_name}</span><span className="t-small muted">Mentor · {ramo.alunos_count} alunos</span></span></div>
-        {ramo.submentores.map(s => <div key={s.id} className="row"><Avatar nome={s.full_name} id={s.id} size={32} /><span className="row-t"><span className="t-strong">{s.full_name}</span><span className="t-small muted">Submentor · enxerga a mesma carteira</span></span></div>)}
+        <div className="row"><Avatar nome={ramo.full_name} id={ramo.id} size={32} /><span className="row-t"><span className="t-strong">{ramo.full_name}</span><span className="t-small muted">Mentor · {ramo.alunos_count} alunos{ramo.email ? ` · ${ramo.email}` : ''}</span></span></div>
+        {ramo.submentores.map(s => <div key={s.id} className="row"><Avatar nome={s.full_name} id={s.id} size={32} /><span className="row-t"><span className="t-strong">{s.full_name}</span><span className="t-small muted">Submentor · enxerga a mesma carteira{s.email ? ` · ${s.email}` : ''}</span></span></div>)}
       </div>
-      <p className="t-small muted">Vincular, mover e promover continuam no admin-hub (Mentoria → Árvore).</p>
+      <p className="t-small muted">Mover e promover continuam no admin-hub (Mentoria → Árvore). Para desvincular um aluno da sua carteira, abra o perfil dele.</p>
     </Card>
   );
 }

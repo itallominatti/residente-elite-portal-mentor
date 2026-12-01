@@ -189,7 +189,7 @@ function provaMock(ctx: ContextoDoMock, aluno: string, tentativa: string) {
   });
   const c = (r: string) => questoes.filter(q => q.resultado === r).length;
   return {
-    tentativa: { id: tentativa, simulado: titulo, modo: 'exam', comecou_em: iso(ctx, 24 * 11 + 3), finalizada_em: tentativa === 'e4' ? null : iso(ctx, 24 * 11), nota: tentativa === 'e4' ? null : Math.round((c('acertou') / questoes.length) * 1000) / 10, acertos: c('acertou'), erros: c('errou'), em_branco: c('em_branco'), total_de_questoes: questoes.length },
+    tentativa: { id: tentativa, exam_id: `exam-${tentativa}`, simulado: titulo, modo: 'exam', comecou_em: iso(ctx, 24 * 11 + 3), finalizada_em: tentativa === 'e4' ? null : iso(ctx, 24 * 11), nota: tentativa === 'e4' ? null : Math.round((c('acertou') / questoes.length) * 1000) / 10, acertos: c('acertou'), erros: c('errou'), em_branco: c('em_branco'), total_de_questoes: questoes.length },
     questoes,
   };
 }
