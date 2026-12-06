@@ -148,6 +148,23 @@ export interface ItemDoPlanner {
   created_by_id: string | null;
   video_id: string | null;
   exam_id: string | null;
+  category_id?: string | null;
+  theme_tag?: string;
+  thumbnail_url?: string | null;
+}
+
+export interface ItemCatalogoPlanner {
+  id: string;
+  kind: TipoItemPlanner;
+  title: string;
+  subtitle: string;
+  duration_minutes: number;
+  thumbnail_url: string | null;
+  video_id: string | null;
+  exam_id: string | null;
+  category_id: string | null;
+  theme_tag: string;
+  theme_id: string | null;
 }
 
 export interface CriarItemDoPlannerPayload {
@@ -158,6 +175,11 @@ export interface CriarItemDoPlannerPayload {
   suggested_week_start?: string | null;
   estimated_minutes?: number | null;
   notes?: string;
+  video_id?: string | null;
+  exam_id?: string | null;
+  category_id?: string | null;
+  theme_tag?: string;
+  theme_ids?: string[];
 }
 
 export interface AtualizarItemDoPlannerPayload {
@@ -192,6 +214,21 @@ export const atualizarItemDoPlanner = (itemId: string, payload: AtualizarItemDoP
 
 export const removerItemDoPlanner = (itemId: string) =>
   request<void>(`/revision/planner-items/${itemId}/`, { method: 'DELETE' });
+
+export async function getCatalogoPlannerDoAluno(
+  alunoId: string,
+  kind: TipoItemPlanner,
+  q = '',
+): Promise<ItemCatalogoPlanner[]> {
+  try {
+    const r = await request<{ items?: ItemCatalogoPlanner[] }>(
+      `/revision/planner-catalog/${qs({ user_id: alunoId, kind, q: q.trim() || undefined })}`,
+    );
+    return Array.isArray(r?.items) ? r.items : [];
+  } catch {
+    return [];
+  }
+}
 
 export interface StatusSemanaPlanner {
   user_id: string;

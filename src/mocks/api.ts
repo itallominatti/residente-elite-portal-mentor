@@ -253,6 +253,8 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
         student_id?: string; kind: string; title: string;
         scheduled_date?: string | null; suggested_week_start?: string | null;
         estimated_minutes?: number | null; notes?: string;
+        video_id?: string | null; exam_id?: string | null;
+        category_id?: string | null; theme_tag?: string;
       };
       const id = b.student_id || 'a-rafael';
       if (!atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
@@ -261,11 +263,37 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
         scheduled_date: b.scheduled_date ?? null, suggested_week_start: b.suggested_week_start ?? null,
         estimated_minutes: b.estimated_minutes ?? null,
         completed: false, completed_at: null, notes: b.notes ?? '', source: 'mentor' as const,
-        created_by_id: quem.user, video_id: null, exam_id: null,
+        created_by_id: quem.user, video_id: b.video_id ?? null, exam_id: b.exam_id ?? null,
+        category_id: b.category_id ?? null, theme_tag: b.theme_tag ?? '',
+        thumbnail_url: b.video_id ? 'https://placehold.co/320x180/0f293a/e2f1f8?text=Videoaula' : null,
       };
       plannerMock[id] = [...(plannerMock[id] ?? []), novo];
       return json(novo, 201);
     }
+  }
+  if (p === '/revision/planner-catalog/' && metodo === 'GET') {
+    const id = url.searchParams.get('user_id') ?? 'a-rafael';
+    if (id !== quem.user && !atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+    const kind = url.searchParams.get('kind') ?? 'aula';
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+    const catalogoPorTipo: Record<string, Array<Record<string, unknown>>> = {
+      aula: [
+        { id: 'vid-1', kind: 'aula', title: 'Ventilação Mecânica — Modos Básicos', subtitle: 'Clínica Médica · Terapia Intensiva', duration_minutes: 51, thumbnail_url: 'https://placehold.co/320x180/0f293a/e2f1f8?text=Ventilacao+Mecanica', video_id: 'vid-1', exam_id: null, category_id: 'cat-cm', theme_tag: 'Ventilação Mecânica', theme_id: null },
+        { id: 'vid-2', kind: 'aula', title: 'Glomerulopatias na Infância', subtitle: 'Pediatria · Nefrologia Pediátrica', duration_minutes: 38, thumbnail_url: 'https://placehold.co/320x180/0f293a/e2f1f8?text=Glomerulopatias', video_id: 'vid-2', exam_id: null, category_id: 'cat-ped', theme_tag: 'Glomerulopatias na Infância', theme_id: null },
+      ],
+      simulado: [
+        { id: 'ex-1', kind: 'simulado', title: 'Simulado Geral ENARE 2026', subtitle: '120 min · Simulado da plataforma', duration_minutes: 120, thumbnail_url: null, video_id: null, exam_id: 'ex-1', category_id: null, theme_tag: '', theme_id: null },
+      ],
+      flashcard: [
+        { id: 'fc-1', kind: 'flashcard', title: 'Cardiologia — Arritmias e IC', subtitle: 'Baralho da plataforma', duration_minutes: 25, thumbnail_url: null, video_id: null, exam_id: null, category_id: null, theme_tag: 'Cardiologia', theme_id: null },
+      ],
+      tema: [
+        { id: 'tm-1', kind: 'tema', title: 'Pré-eclâmpsia e Eclâmpsia', subtitle: 'GO · Catálogo da plataforma', duration_minutes: 45, thumbnail_url: null, video_id: null, exam_id: null, category_id: 'cat-go', theme_tag: 'Pré-eclâmpsia', theme_id: null },
+      ],
+    };
+    const base = catalogoPorTipo[kind] ?? catalogoPorTipo.tema ?? [];
+    const filtrados = q ? base.filter(x => String(x.title).toLowerCase().includes(q) || String(x.subtitle).toLowerCase().includes(q)) : base;
+    return json({ kind, student_id: id, items: filtrados });
   }
   const plDetail = p.match(/^\/revision\/planner-items\/([^/]+)\/$/);
   if (plDetail) {

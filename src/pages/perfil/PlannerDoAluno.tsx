@@ -16,10 +16,12 @@ import {
   atualizarItemDoPlanner,
   criarItemDoPlanner,
   getAgendamentos,
+  getCatalogoPlannerDoAluno,
   getItensDoPlanner,
   getSnapshotsAdaptativos,
   getStatusSemanaPlanner,
   removerItemDoPlanner,
+  type ItemCatalogoPlanner,
   type ItemDoPlanner,
   type TipoItemPlanner,
 } from '@/lib/api/revision';
@@ -107,11 +109,42 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
   // Modal de nova atividade sugerida pelo mentor (com ou sem dia fixo -> bandeja semanal)
   const [aberto, setAberto] = useState(false);
   const [tipo, setTipo] = useState<TipoItemPlanner>('tema');
+  const [modoOrigem, setModoOrigem] = useState<'plataforma' | 'generico'>('plataforma');
+  const [buscaCatalogo, setBuscaCatalogo] = useState('');
+  const [itemCatalogo, setItemCatalogo] = useState<ItemCatalogoPlanner | null>(null);
   const [titulo, setTitulo] = useState('');
   const [naBandejaSemanal, setNaBandejaSemanal] = useState(true);
   const [dataPrevista, setDataPrevista] = useState(hojeIso);
   const [duracao, setDuracao] = useState('');
   const [notas, setNotas] = useState('');
+
+  const temCatalogo = tipo !== 'estudo_livre';
+
+  const qCatalogo = useQuery({
+    queryKey: ['planner-catalogo-aluno', alunoId, tipo, buscaCatalogo],
+    queryFn: () => getCatalogoPlannerDoAluno(alunoId, tipo, buscaCatalogo),
+    enabled: aberto && temCatalogo && modoOrigem === 'plataforma',
+    staleTime: 30_000,
+  });
+
+  const selecionarDoCatalogo = (item: ItemCatalogoPlanner) => {
+    setItemCatalogo(item);
+    setTitulo(item.title);
+    setDuracao(item.duration_minutes ? String(item.duration_minutes) : '');
+  };
+
+  const trocarTipo = (novoTipo: TipoItemPlanner) => {
+    setTipo(novoTipo);
+    setItemCatalogo(null);
+    setBuscaCatalogo('');
+    if (novoTipo === 'estudo_livre') {
+      setModoOrigem('generico');
+    } else {
+      setModoOrigem('plataforma');
+      setTitulo('');
+      setDuracao('');
+    }
+  };
 
   const criar = useMutation({
     mutationFn: () =>
@@ -123,11 +156,24 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
         suggested_week_start: naBandejaSemanal ? start : null,
         estimated_minutes: duracao.trim() ? Number(duracao) : null,
         notes: notas.trim(),
+        video_id: modoOrigem === 'plataforma' ? (itemCatalogo?.video_id ?? null) : null,
+        exam_id: modoOrigem === 'plataforma' ? (itemCatalogo?.exam_id ?? null) : null,
+        category_id: modoOrigem === 'plataforma' ? (itemCatalogo?.category_id ?? null) : null,
+        theme_tag: modoOrigem === 'plataforma' ? (itemCatalogo?.theme_tag ?? '') : '',
+        theme_ids:
+          modoOrigem === 'plataforma' && itemCatalogo?.theme_id
+            ? [itemCatalogo.theme_id]
+            : undefined,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['planner-aluno', alunoId] });
       qc.invalidateQueries({ queryKey: ['planner-semana', alunoId] });
       setAberto(false);
+      setItemCatalogo(null);
+      setBuscaCatalogo('');
+      setTitulo('');
+      setDuracao('');
+      setNotas('');
       setTitulo('');
       setDuracao('');
       setNotas('');
@@ -278,18 +324,31 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
               .map(it => {
                 const meta = ROTULO_TIPO[it.kind] ?? { nome: it.kind, tone: 'neutral' as Tom };
                 return (
-                  <div
-                    key={it.id}
-                    className="hrow"
-                    style={{
-                      gap: 8,
-                      padding: '8px 10px',
-                      border: '1px solid var(--border)',
-                      borderRadius: 10,
-                    }}
-                  >
-                    <Pill tone={meta.tone}>{meta.nome}</Pill>
-                    <span className="t-small" style={{ fontWeight: 600 }}>{it.title}</span>
+                    <div
+                      key={it.id}
+                      className="hrow"
+                      style={{
+                        gap: 8,
+                        padding: '8px 10px',
+                        border: '1px solid var(--border)',
+                        borderRadius: 10,
+                      }}
+                    >
+                      {it.thumbnail_url && (
+                        <img
+                          src={it.thumbnail_url}
+                          alt={it.title}
+                          style={{
+                            width: 48,
+                            height: 28,
+                            objectFit: 'cover',
+                            borderRadius: 6,
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <Pill tone={meta.tone}>{meta.nome}</Pill>
+                      <span className="t-small" style={{ fontWeight: 600 }}>{it.title}</span>
                     {!somenteLeitura && (
                       <Btn
                         kind="g"
@@ -531,7 +590,7 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
               <select
                 className="inp"
                 value={tipo}
-                onChange={e => setTipo(e.target.value as TipoItemPlanner)}
+                onChange={e => trocarTipo(e.target.value as TipoItemPlanner)}
               >
                 <option value="tema">Tema da semana (lança 1º contato + RP1 ao arrastar)</option>
                 <option value="aula">Videoaula</option>
@@ -542,6 +601,149 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
                 <option value="estudo_livre">Estudo livre</option>
               </select>
             </label>
+
+            {temCatalogo && (
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="hrow" style={{ gap: 6 }}>
+                  <Btn
+                    type="button"
+                    kind={modoOrigem === 'plataforma' ? 'p' : 'g'}
+                    sm
+                    onClick={() => setModoOrigem('plataforma')}
+                  >
+                    Da plataforma (acesso do aluno)
+                  </Btn>
+                  <Btn
+                    type="button"
+                    kind={modoOrigem === 'generico' ? 'p' : 'g'}
+                    sm
+                    onClick={() => {
+                      setModoOrigem('generico');
+                      setItemCatalogo(null);
+                    }}
+                  >
+                    Item genérico (por fora)
+                  </Btn>
+                </div>
+
+                {modoOrigem === 'plataforma' && (
+                  <div
+                    className="stack"
+                    style={{
+                      gap: 6,
+                      padding: 10,
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                      background: 'var(--bg-2, transparent)',
+                    }}
+                  >
+                    <input
+                      className="inp"
+                      value={buscaCatalogo}
+                      onChange={e => setBuscaCatalogo(e.target.value)}
+                      placeholder="Buscar no conteúdo que o aluno tem acesso..."
+                    />
+
+                    {qCatalogo.isLoading ? (
+                      <span className="t-small muted">Carregando conteúdos acessíveis ao aluno...</span>
+                    ) : (qCatalogo.data ?? []).length === 0 ? (
+                      <div className="hrow wrap" style={{ justifyContent: 'space-between', gap: 6 }}>
+                        <span className="t-small muted">
+                          Nenhum conteúdo encontrado para este filtro.
+                        </span>
+                        <Btn
+                          type="button"
+                          kind="g"
+                          sm
+                          onClick={() => {
+                            setModoOrigem('generico');
+                            setItemCatalogo(null);
+                          }}
+                        >
+                          Adicionar genérico por fora
+                        </Btn>
+                      </div>
+                    ) : (
+                      <div
+                        className="stack"
+                        style={{
+                          gap: 6,
+                          maxHeight: 210,
+                          overflowY: 'auto',
+                          paddingRight: 2,
+                        }}
+                      >
+                        {(qCatalogo.data ?? []).map(item => {
+                          const selecionado = itemCatalogo?.id === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => selecionarDoCatalogo(item)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                textAlign: 'left',
+                                width: '100%',
+                                padding: '8px 10px',
+                                borderRadius: 8,
+                                border: selecionado
+                                  ? '1.5px solid var(--brand, #0ea5e9)'
+                                  : '1px solid var(--border)',
+                                background: selecionado
+                                  ? 'rgba(14, 165, 233, 0.08)'
+                                  : 'transparent',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {item.thumbnail_url && (
+                                <img
+                                  src={item.thumbnail_url}
+                                  alt={item.title}
+                                  style={{
+                                    width: 64,
+                                    height: 36,
+                                    objectFit: 'cover',
+                                    borderRadius: 6,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div
+                                  className="t-small"
+                                  style={{
+                                    fontWeight: 600,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {item.title}
+                                </div>
+                                <div
+                                  className="t-small muted"
+                                  style={{
+                                    fontSize: 11,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {item.subtitle}
+                                  {item.duration_minutes ? ` · ${item.duration_minutes} min` : ''}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <label className="hrow" style={{ gap: 8, cursor: 'pointer' }}>
               <input
