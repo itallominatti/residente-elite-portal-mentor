@@ -57,7 +57,8 @@ try { const s = sessionStorage.getItem('mock_user'); if (s) quem = JSON.parse(s)
 
 const desvinculados = new Set<string>();
 const plannerMock: Record<string, Array<{
-  id: string; user_id: string; kind: string; title: string; scheduled_date: string;
+  id: string; user_id: string; kind: string; title: string;
+  scheduled_date: string | null; suggested_week_start?: string | null;
   estimated_minutes: number | null; completed: boolean; completed_at: string | null;
   notes: string; source: 'aluno' | 'mentor'; created_by_id: string | null;
   video_id: string | null; exam_id: string | null;
@@ -241,19 +242,24 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
       if (!atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
       const start = url.searchParams.get('start') ?? '';
       const end = url.searchParams.get('end') ?? '';
-      const lista = (plannerMock[id] ?? []).filter(i => (!start || i.scheduled_date >= start) && (!end || i.scheduled_date <= end));
+      const lista = (plannerMock[id] ?? []).filter(i => {
+        const ref = i.scheduled_date ?? (i as { suggested_week_start?: string | null }).suggested_week_start ?? '';
+        return (!start || ref >= start) && (!end || ref <= end);
+      });
       return json({ items: lista });
     }
     if (metodo === 'POST') {
       const b = JSON.parse(String(init.body ?? '{}')) as {
-        student_id?: string; kind: string; title: string; scheduled_date: string;
+        student_id?: string; kind: string; title: string;
+        scheduled_date?: string | null; suggested_week_start?: string | null;
         estimated_minutes?: number | null; notes?: string;
       };
       const id = b.student_id || 'a-rafael';
       if (!atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
       const novo = {
         id: `pl-${Date.now()}`, user_id: id, kind: b.kind, title: b.title,
-        scheduled_date: b.scheduled_date, estimated_minutes: b.estimated_minutes ?? null,
+        scheduled_date: b.scheduled_date ?? null, suggested_week_start: b.suggested_week_start ?? null,
+        estimated_minutes: b.estimated_minutes ?? null,
         completed: false, completed_at: null, notes: b.notes ?? '', source: 'mentor' as const,
         created_by_id: quem.user, video_id: null, exam_id: null,
       };
@@ -284,6 +290,90 @@ async function responder(url: URL, init: RequestInit): Promise<Response> {
       }
     }
     return json({ error: 'Atividade não encontrada.' }, 404);
+  }
+  if (p === '/revision/planner-weeks/' && metodo === 'GET') {
+    const id = url.searchParams.get('user_id') ?? quem.user;
+    if (id !== quem.user && !atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+    const weekStart = url.searchParams.get('week_start') ?? new Date().toISOString().slice(0, 10);
+    const mentorCount = (plannerMock[id] ?? []).filter(x => x.source === 'mentor').length;
+    return json({
+      user_id: id,
+      week_start: weekStart,
+      has_mentor_plan: mentorCount > 0,
+      mentor_items_count: mentorCount,
+      confirmed: mentorCount > 0 && id !== 'a-rafael',
+      confirmed_at: mentorCount > 0 && id !== 'a-rafael' ? iso(4) : null,
+      notes: '',
+    });
+  }
+  if (p === '/revision/schedules/adaptive-snapshots/' && metodo === 'GET') {
+    const id = url.searchParams.get('user_id') ?? quem.user;
+    if (id !== quem.user && !atende(id)) return json({ error: 'Você não atende este aluno.' }, 403);
+    return json({
+      snapshots: [
+        {
+          id: `snap-${id}-1`,
+          schedule_id: 'sched-1',
+          theme_name: 'Síndromes Hipertensivas na Gestação',
+          rp_label: 'RP2',
+          exam_id: 'exam-adapt-1',
+          attempt_id: 'att-adapt-1',
+          attempt_finished: true,
+          attempt_score: 75,
+          algorithm_version: 'motor_adaptativo_v1',
+          n_requested: 20,
+          total_questions: 20,
+          vagas_planejadas: { A: 12, B: 6, C: 2 },
+          subtemas: [
+            {
+              subtema_id: 'Pré-eclâmpsia grave',
+              n: 10,
+              m: 4,
+              q: 0.42,
+              f: 0.55,
+              c: 14,
+              inr: 78.4,
+              inr_anterior: 84.1,
+              delta_inr: -5.7,
+              multiplicador_efetivo: 1.5,
+              evidencia_insuficiente: false,
+            },
+            {
+              subtema_id: 'Síndrome HELLP',
+              n: 6,
+              m: 2,
+              q: 0.65,
+              f: 0.7,
+              c: 8,
+              inr: 46.2,
+              inr_anterior: 52.0,
+              delta_inr: -5.8,
+              multiplicador_efetivo: 1.2,
+              evidencia_insuficiente: false,
+            },
+            {
+              subtema_id: 'Eclâmpsia',
+              n: 4,
+              m: 0,
+              q: 0.78,
+              f: null,
+              c: 4,
+              inr: 28.5,
+              inr_anterior: null,
+              delta_inr: null,
+              multiplicador_efetivo: 1.0,
+              evidencia_insuficiente: true,
+            },
+          ],
+          itens_auditoria: [
+            { question_id: 'q-1', subtema_id: 'Pré-eclâmpsia grave', bloco: 'A', motivo: 'inedita_subtema_prioritario' },
+            { question_id: 'q-2', subtema_id: 'Síndrome HELLP', bloco: 'B', motivo: 'reforco_errada_14d' },
+            { question_id: 'q-3', subtema_id: 'Eclâmpsia', bloco: 'C', motivo: 'manutencao_antiga' },
+          ],
+          created_at: iso(18),
+        },
+      ],
+    });
   }
   if (p === '/questionary/') {
     const id = url.searchParams.get('user_id') ?? '';

@@ -17,6 +17,8 @@ import {
   criarItemDoPlanner,
   getAgendamentos,
   getItensDoPlanner,
+  getSnapshotsAdaptativos,
+  getStatusSemanaPlanner,
   removerItemDoPlanner,
   type ItemDoPlanner,
   type TipoItemPlanner,
@@ -25,12 +27,14 @@ import { diaDe, rotuloDaEtapa } from '@/lib/calendario';
 
 const NOMES_DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-const ROTULO_TIPO: Record<TipoItemPlanner, { nome: string; tom: Tom }> = {
-  aula: { nome: 'Aula', tom: 'amber' },
-  revisao_teorica: { nome: 'Rev. Teórica', tom: 'neutral' },
-  simulado: { nome: 'Simulado', tom: 'ok' },
-  prova_integra: { nome: 'Prova na íntegra', tom: 'neutral' },
-  estudo_livre: { nome: 'Estudo livre', tom: 'ok' },
+const ROTULO_TIPO: Record<TipoItemPlanner, { nome: string; tone: Tom }> = {
+  tema: { nome: 'Tema', tone: 'amber' },
+  aula: { nome: 'Videoaula', tone: 'amber' },
+  revisao_teorica: { nome: 'Rev. Teórica', tone: 'neutral' },
+  simulado: { nome: 'Simulado', tone: 'ok' },
+  flashcard: { nome: 'Flashcards', tone: 'ok' },
+  prova_integra: { nome: 'Prova na íntegra', tone: 'neutral' },
+  estudo_livre: { nome: 'Estudo livre', tone: 'ok' },
 };
 
 function inicioSemanaSeg(base: Date, offsetSemanas: number): Date {
@@ -87,10 +91,24 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
     staleTime: 30_000,
   });
 
-  // Modal de nova atividade sugerida pelo mentor
+  const qSemana = useQuery({
+    queryKey: ['planner-semana', alunoId, start],
+    queryFn: () => getStatusSemanaPlanner(alunoId, start),
+    staleTime: 30_000,
+  });
+
+  const qSnapshots = useQuery({
+    queryKey: ['adaptive-snapshots', alunoId],
+    queryFn: () => getSnapshotsAdaptativos(alunoId, 6),
+    enabled: liberado,
+    staleTime: 60_000,
+  });
+
+  // Modal de nova atividade sugerida pelo mentor (com ou sem dia fixo -> bandeja semanal)
   const [aberto, setAberto] = useState(false);
-  const [tipo, setTipo] = useState<TipoItemPlanner>('aula');
+  const [tipo, setTipo] = useState<TipoItemPlanner>('tema');
   const [titulo, setTitulo] = useState('');
+  const [naBandejaSemanal, setNaBandejaSemanal] = useState(true);
   const [dataPrevista, setDataPrevista] = useState(hojeIso);
   const [duracao, setDuracao] = useState('');
   const [notas, setNotas] = useState('');
@@ -101,12 +119,14 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
         student_id: alunoId,
         kind: tipo,
         title: titulo.trim(),
-        scheduled_date: dataPrevista,
+        scheduled_date: naBandejaSemanal ? null : dataPrevista,
+        suggested_week_start: naBandejaSemanal ? start : null,
         estimated_minutes: duracao.trim() ? Number(duracao) : null,
         notes: notas.trim(),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['planner-aluno', alunoId] });
+      qc.invalidateQueries({ queryKey: ['planner-semana', alunoId] });
       setAberto(false);
       setTitulo('');
       setDuracao('');
@@ -156,13 +176,13 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
     }
 
     for (const item of qPlanner.data ?? []) {
-      if (!mapa[item.scheduled_date]) continue;
-      const meta = ROTULO_TIPO[item.kind] ?? { nome: item.kind, tom: 'neutral' as Tom };
+      if (!item.scheduled_date || !mapa[item.scheduled_date]) continue;
+      const meta = ROTULO_TIPO[item.kind] ?? { nome: item.kind, tone: 'neutral' as Tom };
       mapa[item.scheduled_date]!.push({
         id: `pl-${item.id}`,
         ehRp: false,
         rotuloTipo: meta.nome,
-        tom: meta.tom,
+        tom: meta.tone,
         titulo: item.title,
         subtitulo: [
           item.source === 'mentor' ? 'Sugerido pelo mentor' : 'Do aluno',
@@ -198,9 +218,16 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
       <Card>
         <div className="hrow wrap" style={{ justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div className="hrow" style={{ gap: 8 }}>
+            <div className="hrow wrap" style={{ gap: 8 }}>
               <CalendarDays size={18} />
               <h2 className="t-h2">Elite Planner da semana</h2>
+              {qSemana.data?.has_mentor_plan && (
+                <Pill tone={qSemana.data.confirmed ? 'ok' : 'amber'}>
+                  {qSemana.data.confirmed
+                    ? 'Semana confirmada pelo aluno'
+                    : 'Aguardando confirmação do aluno'}
+                </Pill>
+              )}
             </div>
             <p className="t-small muted" style={{ marginTop: 4 }}>
               {start} a {end} · {previstas > 0
@@ -234,6 +261,50 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
           </div>
         )}
       </Card>
+
+      {(qPlanner.data ?? []).some(x => !x.scheduled_date) && (
+        <Card>
+          <div className="hrow wrap" style={{ justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+            <div>
+              <h3 className="t-h3">Bandeja semanal sugerida (aguardando aluno arrastar)</h3>
+              <p className="t-small muted">
+                Aparece no topo do Elite Planner do aluno nesta semana até ele arrastar para o dia escolhido.
+              </p>
+            </div>
+          </div>
+          <div className="hrow wrap" style={{ gap: 8 }}>
+            {(qPlanner.data ?? [])
+              .filter(x => !x.scheduled_date)
+              .map(it => {
+                const meta = ROTULO_TIPO[it.kind] ?? { nome: it.kind, tone: 'neutral' as Tom };
+                return (
+                  <div
+                    key={it.id}
+                    className="hrow"
+                    style={{
+                      gap: 8,
+                      padding: '8px 10px',
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Pill tone={meta.tone}>{meta.nome}</Pill>
+                    <span className="t-small" style={{ fontWeight: 600 }}>{it.title}</span>
+                    {!somenteLeitura && (
+                      <Btn
+                        kind="g"
+                        sm
+                        icon={Trash2}
+                        aria-label="Remover sugestão"
+                        onClick={() => remover.mutate(it.id)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </Card>
+      )}
 
       <div
         style={{
@@ -316,6 +387,131 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
         })}
       </div>
 
+      {liberado && (
+        <Card>
+          <div className="hrow wrap" style={{ justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+            <div>
+              <h3 className="t-h3">Supervisão do Motor Adaptativo (INR)</h3>
+              <p className="t-small muted" style={{ marginTop: 2 }}>
+                Evolução de INR anterior → atual por subtema e motivos de composição das RPs congeladas pelo Elitinho.
+              </p>
+            </div>
+            <Pill tone="neutral">
+              {(qSnapshots.data ?? []).length} {(qSnapshots.data ?? []).length === 1 ? 'sessão' : 'sessões'}
+            </Pill>
+          </div>
+
+          {!qSnapshots.data || qSnapshots.data.length === 0 ? (
+            <p className="t-small muted">
+              Nenhuma sessão adaptativa congelada ainda para este aluno. Assim que ele iniciar um Bloco Elitinho, os índices INR aparecerão aqui.
+            </p>
+          ) : (
+            <div className="stack" style={{ gap: 12 }}>
+              {qSnapshots.data.map(snap => (
+                <div
+                  key={snap.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: 12,
+                  }}
+                >
+                  <div className="hrow wrap" style={{ justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                    <div className="hrow wrap" style={{ gap: 8 }}>
+                      <Pill tone="amber">{snap.rp_label}</Pill>
+                      <strong className="t-body">{snap.theme_name}</strong>
+                      <span className="t-small muted">
+                        {snap.total_questions}/{snap.n_requested} questões
+                      </span>
+                    </div>
+                    <div className="hrow wrap" style={{ gap: 6 }}>
+                      {Object.entries(snap.vagas_planejadas).map(([bloco, qtd]) => (
+                        <Pill key={bloco} tone="neutral">
+                          Bloco {bloco}: {qtd}
+                        </Pill>
+                      ))}
+                      <Pill tone={snap.attempt_finished ? 'ok' : 'neutral'}>
+                        {snap.attempt_finished
+                          ? `Concluída${snap.attempt_score !== null ? ` (${Math.round(snap.attempt_score)}%)` : ''}`
+                          : 'Em andamento'}
+                      </Pill>
+                    </div>
+                  </div>
+
+                  {snap.subtemas.length > 0 && (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table className="tbl" style={{ width: '100%', fontSize: 12 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: 'left', padding: '4px 6px' }}>Subtema</th>
+                            <th style={{ textAlign: 'right', padding: '4px 6px' }}>n / m</th>
+                            <th style={{ textAlign: 'right', padding: '4px 6px' }}>Q / F</th>
+                            <th style={{ textAlign: 'right', padding: '4px 6px' }}>C</th>
+                            <th style={{ textAlign: 'right', padding: '4px 6px' }}>INR anterior → atual</th>
+                            <th style={{ textAlign: 'right', padding: '4px 6px' }}>M_ef</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {snap.subtemas.map(s => (
+                            <tr key={s.subtema_id} style={{ borderTop: '1px solid var(--border)' }}>
+                              <td style={{ padding: '6px' }}>
+                                <span>{s.subtema_id}</span>
+                                {s.evidencia_insuficiente && (
+                                  <span className="muted" style={{ marginLeft: 6 }}>(pouca evidência)</span>
+                                )}
+                              </td>
+                              <td style={{ textAlign: 'right', padding: '6px' }}>
+                                {s.n} / {s.m}
+                              </td>
+                              <td style={{ textAlign: 'right', padding: '6px' }}>
+                                {Math.round(s.q * 100)}% / {s.f !== null ? `${Math.round(s.f * 100)}%` : '—'}
+                              </td>
+                              <td style={{ textAlign: 'right', padding: '6px' }}>{s.c}</td>
+                              <td style={{ textAlign: 'right', padding: '6px', fontWeight: 600 }}>
+                                {s.inr_anterior !== null ? `${s.inr_anterior} → ` : 'novo → '}
+                                {s.inr}
+                                {s.delta_inr !== null && (
+                                  <span
+                                    style={{
+                                      marginLeft: 6,
+                                      color: s.delta_inr <= 0 ? 'var(--ok, #16a34a)' : 'var(--danger, #dc2626)',
+                                    }}
+                                  >
+                                    ({s.delta_inr > 0 ? `+${s.delta_inr}` : s.delta_inr})
+                                  </span>
+                                )}
+                              </td>
+                              <td style={{ textAlign: 'right', padding: '6px' }}>{s.multiplicador_efetivo}×</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {snap.itens_auditoria.length > 0 && (
+                    <div className="hrow wrap" style={{ gap: 6, marginTop: 8 }}>
+                      <span className="t-small muted">Motivos:</span>
+                      {Array.from(
+                        snap.itens_auditoria.reduce((acc, it) => {
+                          const chave = `${it.bloco}:${it.motivo}`;
+                          acc.set(chave, (acc.get(chave) ?? 0) + 1);
+                          return acc;
+                        }, new Map<string, number>()),
+                      ).map(([chave, qtd]) => (
+                        <Pill key={chave} tone="neutral">
+                          {chave} ({qtd})
+                        </Pill>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       {aberto && (
         <Sheet
           titulo="Sugerir atividade no Elite Planner"
@@ -331,18 +527,31 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
         >
           <div className="stack">
             <label className="stack" style={{ gap: 4 }}>
-              <span className="t-small">Tipo de atividade</span>
+              <span className="t-small">Tipo de sugestão</span>
               <select
                 className="inp"
                 value={tipo}
                 onChange={e => setTipo(e.target.value as TipoItemPlanner)}
               >
-                <option value="aula">Aula</option>
-                <option value="revisao_teorica">Revisão teórica</option>
+                <option value="tema">Tema da semana (lança 1º contato + RP1 ao arrastar)</option>
+                <option value="aula">Videoaula</option>
                 <option value="simulado">Simulado</option>
+                <option value="flashcard">Baralho de flashcards</option>
+                <option value="revisao_teorica">Revisão teórica</option>
                 <option value="prova_integra">Prova na íntegra</option>
                 <option value="estudo_livre">Estudo livre</option>
               </select>
+            </label>
+
+            <label className="hrow" style={{ gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={naBandejaSemanal}
+                onChange={e => setNaBandejaSemanal(e.target.checked)}
+              />
+              <span className="t-small">
+                Enviar para a bandeja superior da semana ({start}) sem dia fixo — o aluno arrasta para o dia em que estudar
+              </span>
             </label>
 
             <label className="stack" style={{ gap: 4 }}>
@@ -351,23 +560,25 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
                 className="inp"
                 value={titulo}
                 onChange={e => setTitulo(e.target.value)}
-                placeholder="Ex.: Aula de Cardiologia ou Prova USP-SP 2025"
+                placeholder="Ex.: Pré-eclâmpsia, Aula de IC, Simulado SES-PE ou Baralho de Cardio"
                 maxLength={200}
                 required
               />
             </label>
 
             <div className="hrow" style={{ gap: 8 }}>
-              <label className="stack" style={{ gap: 4, flex: 1 }}>
-                <span className="t-small">Dia</span>
-                <input
-                  className="inp"
-                  type="date"
-                  value={dataPrevista}
-                  onChange={e => setDataPrevista(e.target.value)}
-                  required
-                />
-              </label>
+              {!naBandejaSemanal && (
+                <label className="stack" style={{ gap: 4, flex: 1 }}>
+                  <span className="t-small">Dia fixo</span>
+                  <input
+                    className="inp"
+                    type="date"
+                    value={dataPrevista}
+                    onChange={e => setDataPrevista(e.target.value)}
+                    required
+                  />
+                </label>
+              )}
               <label className="stack" style={{ gap: 4, width: 130 }}>
                 <span className="t-small">Duração (min)</span>
                 <input

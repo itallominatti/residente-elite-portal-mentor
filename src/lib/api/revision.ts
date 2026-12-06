@@ -125,9 +125,11 @@ export const getQuestionario = (alunoId: string) =>
 
 // ---- Elite Planner (atividades planejadas além de RP) ----
 export type TipoItemPlanner =
+  | 'tema'
   | 'aula'
   | 'revisao_teorica'
   | 'simulado'
+  | 'flashcard'
   | 'prova_integra'
   | 'estudo_livre';
 
@@ -136,7 +138,8 @@ export interface ItemDoPlanner {
   user_id: string;
   kind: TipoItemPlanner;
   title: string;
-  scheduled_date: string;
+  scheduled_date: string | null;
+  suggested_week_start?: string | null;
   estimated_minutes: number | null;
   completed: boolean;
   completed_at: string | null;
@@ -151,7 +154,8 @@ export interface CriarItemDoPlannerPayload {
   student_id: string;
   kind: TipoItemPlanner;
   title: string;
-  scheduled_date: string;
+  scheduled_date?: string | null;
+  suggested_week_start?: string | null;
   estimated_minutes?: number | null;
   notes?: string;
 }
@@ -188,3 +192,80 @@ export const atualizarItemDoPlanner = (itemId: string, payload: AtualizarItemDoP
 
 export const removerItemDoPlanner = (itemId: string) =>
   request<void>(`/revision/planner-items/${itemId}/`, { method: 'DELETE' });
+
+export interface StatusSemanaPlanner {
+  user_id: string;
+  week_start: string;
+  has_mentor_plan: boolean;
+  mentor_items_count: number;
+  confirmed: boolean;
+  confirmed_at: string | null;
+  notes: string;
+}
+
+export async function getStatusSemanaPlanner(
+  alunoId: string,
+  weekStart: string,
+): Promise<StatusSemanaPlanner | null> {
+  try {
+    return await request<StatusSemanaPlanner>(
+      `/revision/planner-weeks/${qs({ user_id: alunoId, week_start: weekStart })}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
+// ---- Supervisão do Motor Adaptativo de RPs (INR anterior → atual) ----
+export interface MetricaSubtemaInr {
+  subtema_id: string;
+  n: number;
+  m: number;
+  q: number;
+  f: number | null;
+  c: number;
+  inr: number;
+  inr_anterior: number | null;
+  delta_inr: number | null;
+  multiplicador_efetivo: number;
+  evidencia_insuficiente: boolean;
+}
+
+export interface ItemAuditoriaAdaptativa {
+  question_id: string;
+  subtema_id: string;
+  bloco: string;
+  motivo: string;
+}
+
+export interface SnapshotAdaptativoRp {
+  id: string;
+  schedule_id: string;
+  theme_name: string;
+  rp_label: string;
+  exam_id: string | null;
+  attempt_id: string | null;
+  attempt_finished: boolean;
+  attempt_score: number | null;
+  algorithm_version: string;
+  n_requested: number;
+  total_questions: number;
+  vagas_planejadas: Record<string, number>;
+  subtemas: MetricaSubtemaInr[];
+  itens_auditoria: ItemAuditoriaAdaptativa[];
+  created_at: string | null;
+}
+
+export async function getSnapshotsAdaptativos(
+  alunoId: string,
+  limit = 6,
+): Promise<SnapshotAdaptativoRp[]> {
+  try {
+    const r = await request<{ snapshots?: SnapshotAdaptativoRp[] }>(
+      `/revision/schedules/adaptive-snapshots/${qs({ user_id: alunoId, limit })}`,
+    );
+    return Array.isArray(r?.snapshots) ? r.snapshots : [];
+  } catch {
+    return [];
+  }
+}
