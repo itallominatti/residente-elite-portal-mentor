@@ -17,12 +17,14 @@ import {
   criarItemDoPlanner,
   getAgendamentos,
   getCatalogoPlannerDoAluno,
+  getEvolucao,
   getItensDoPlanner,
   getSnapshotsAdaptativos,
   getStatusSemanaPlanner,
   removerItemDoPlanner,
   type ItemCatalogoPlanner,
   type ItemDoPlanner,
+  type TemaDaEvolucao,
   type TipoItemPlanner,
 } from '@/lib/api/revision';
 import { diaDe, rotuloDaEtapa } from '@/lib/calendario';
@@ -105,6 +107,23 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
     enabled: liberado,
     staleTime: 60_000,
   });
+
+  const qEvolucao = useQuery({
+    queryKey: ['evolucao-planner', alunoId],
+    queryFn: () => getEvolucao(alunoId),
+    enabled: liberado,
+    staleTime: 60_000,
+  });
+
+  const metricasPorTema = useMemo(() => {
+    const porId = new Map<string, TemaDaEvolucao>();
+    const porNome = new Map<string, TemaDaEvolucao>();
+    for (const t of qEvolucao.data?.temas ?? []) {
+      porId.set(t.theme_id, t);
+      if (t.theme_name) porNome.set(t.theme_name.trim().toLowerCase(), t);
+    }
+    return { porId, porNome };
+  }, [qEvolucao.data?.temas]);
 
   // Modal de nova atividade sugerida pelo mentor (com ou sem dia fixo -> bandeja semanal)
   const [aberto, setAberto] = useState(false);
@@ -202,12 +221,20 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
       concluida: boolean;
       origemMentor?: boolean;
       plannerItem?: ItemDoPlanner;
+      peso?: string | null;
+      questoesFeitas?: number;
+      questoesAcertadas?: number;
+      acuracia?: number | null;
     }>> = {};
     for (const d of dias) mapa[d.iso] = [];
 
     for (const ag of qAgendamentos.data ?? []) {
       const iso = ag.scheduled_date ? diaDe(new Date(ag.scheduled_date)) : '';
       if (!iso || !mapa[iso]) continue;
+      const stats =
+        (ag.theme_id ? metricasPorTema.porId.get(ag.theme_id) : undefined) ??
+        metricasPorTema.porNome.get((ag.theme_name || '').trim().toLowerCase());
+      const feitas = stats?.total_questions_done ?? 0;
       mapa[iso]!.push({
         id: `rp-${ag.id}`,
         ehRp: true,
@@ -218,12 +245,21 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
           .filter(Boolean)
           .join(' · '),
         concluida: ag.completed,
+        peso: stats?.theme_weight ?? null,
+        questoesFeitas: feitas,
+        questoesAcertadas: stats?.total_questions_correct ?? 0,
+        acuracia: feitas > 0 ? stats?.overall_accuracy ?? null : null,
       });
     }
 
     for (const item of qPlanner.data ?? []) {
       if (!item.scheduled_date || !mapa[item.scheduled_date]) continue;
       const meta = ROTULO_TIPO[item.kind] ?? { nome: item.kind, tone: 'neutral' as Tom };
+      const stats =
+        item.kind === 'tema'
+          ? metricasPorTema.porNome.get((item.title || '').trim().toLowerCase())
+          : undefined;
+      const feitas = stats?.total_questions_done ?? 0;
       mapa[item.scheduled_date]!.push({
         id: `pl-${item.id}`,
         ehRp: false,
@@ -240,6 +276,10 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
         concluida: item.completed,
         origemMentor: item.source === 'mentor',
         plannerItem: item,
+        peso: stats?.theme_weight ?? null,
+        questoesFeitas: stats ? feitas : undefined,
+        questoesAcertadas: stats ? stats.total_questions_correct : undefined,
+        acuracia: stats && feitas > 0 ? stats.overall_accuracy : null,
       });
     }
 
@@ -252,7 +292,7 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
       }
     }
     return { porDia: mapa, previstas: prev, concluidas: conc };
-  }, [dias, qAgendamentos.data, qPlanner.data]);
+  }, [dias, qAgendamentos.data, qPlanner.data, metricasPorTema]);
 
   const percentual = previstas > 0 ? Math.round((concluidas / previstas) * 100) : null;
 
@@ -393,6 +433,13 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
                       key={it.id}
                       style={{
                         border: '1px solid var(--line)',
+                        borderLeft: `3px solid ${
+                          it.concluida
+                            ? 'var(--ok, #16a34a)'
+                            : it.ehRp
+                            ? 'var(--teal, #0e7490)'
+                            : 'var(--amber, #d97706)'
+                        }`,
                         borderRadius: 10,
                         padding: '8px 10px',
                         opacity: it.concluida ? 0.65 : 1,
@@ -414,6 +461,32 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
                       {it.subtitulo && (
                         <div className="t-small muted" style={{ fontSize: 11, marginTop: 2 }}>
                           {it.subtitulo}
+                        </div>
+                      )}
+                      {(it.peso || typeof it.questoesFeitas === 'number') && (
+                        <div
+                          className="hrow wrap"
+                          style={{
+                            gap: 4,
+                            marginTop: 6,
+                            paddingTop: 6,
+                            borderTop: '1px solid var(--line)',
+                          }}
+                        >
+                          {it.peso && (
+                            <Pill tone={it.peso === 'A' ? 'bad' : it.peso === 'B' ? 'amber' : 'neutral'}>
+                              Peso {it.peso}
+                            </Pill>
+                          )}
+                          {typeof it.acuracia === 'number' ? (
+                            <Pill tone={it.acuracia >= 75 ? 'ok' : it.acuracia >= 60 ? 'amber' : 'bad'}>
+                              {Math.round(it.acuracia)}% ({it.questoesAcertadas ?? 0}/{it.questoesFeitas ?? 0} q.)
+                            </Pill>
+                          ) : it.ehRp ? (
+                            <span className="t-small muted" style={{ fontSize: 10 }}>
+                              Sem questões
+                            </span>
+                          ) : null}
                         </div>
                       )}
                       {it.plannerItem && !somenteLeitura && (
@@ -462,7 +535,7 @@ export default function PlannerDoAluno({ alunoId }: { alunoId: string }) {
 
           {!qSnapshots.data || qSnapshots.data.length === 0 ? (
             <p className="t-small muted">
-              Nenhuma sessão adaptativa congelada ainda para este aluno. Assim que ele iniciar um Bloco Elitinho, os índices INR aparecerão aqui.
+              Nenhuma sessão adaptativa congelada ainda para este aluno. Assim que ele iniciar um Bloco Personalizado, os índices INR aparecerão aqui.
             </p>
           ) : (
             <div className="stack" style={{ gap: 12 }}>
