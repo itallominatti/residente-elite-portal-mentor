@@ -6,11 +6,17 @@ import { Bar, Btn, Callout, Card, ErrorBox, Kv, Loading } from '@/components/ui'
 import { FonteDosNumeros } from '@/pages/perfil/partes';
 import ProvaDoAluno from '@/pages/perfil/ProvaDoAluno';
 import RespostasDoAluno from '@/pages/perfil/RespostasDoAluno';
-import { getEstudo } from '@/lib/api/acompanhamento';
+import { getEstudo, getFragilidadesDoAluno } from '@/lib/api/acompanhamento';
 import { dataCurta, haQuanto } from '@/lib/format';
 
 export default function EstudoDoAluno({ alunoId }: { alunoId: string }) {
   const q = useQuery({ queryKey: ['estudo', alunoId], queryFn: () => getEstudo(alunoId), staleTime: 60_000 });
+  const qFrag = useQuery({
+    queryKey: ['fragilidades', alunoId],
+    queryFn: () => getFragilidadesDoAluno(alunoId, 30),
+    staleTime: 60_000,
+    retry: false,
+  });
   const [prova, setProva] = useState<string | null>(null);
   const abrirProva = (id: string) => { setProva(id); setTimeout(() => document.getElementById('prova-do-aluno')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); };
   if (q.isLoading) return <Card title="Estudo na plataforma"><Loading /></Card>;
@@ -43,6 +49,41 @@ export default function EstudoDoAluno({ alunoId }: { alunoId: string }) {
             )}
             <FonteDosNumeros>Só contagens. O texto das questões e as anotações do aluno não são exibidos ao mentor.</FonteDosNumeros>
           </Card>
+          {qFrag.data && (
+            <Card
+              title="Fragilidades e evolução"
+              sub="Critérios CE-04/CE-07 baseados no INR do Motor Adaptativo"
+              icon={BookX}
+            >
+              <div className="grid2 keep">
+                <div className="stat"><span className="t-label">Fragilidades ativas</span><span className={`t-num${qFrag.data.active_fragilities_count ? ' c-bad' : ' c-ok'}`}>{qFrag.data.active_fragilities_count}</span></div>
+                <div className="stat"><span className="t-label">Reforço planejado</span><span className="t-num">{qFrag.data.planned_reinforcement_count}</span></div>
+                <div className="stat"><span className="t-label">Aguardando RP</span><span className="t-num">{qFrag.data.awaiting_rp_count}</span></div>
+                <div className="stat"><span className="t-label">Consolidadas</span><span className="t-num c-ok">{qFrag.data.consolidated_count}</span></div>
+              </div>
+              <Kv
+                k="Acertos seguros (certeza declarada)"
+                v={
+                  qFrag.data.safe_correct_stats.safe_correct_pct !== null
+                    ? `${qFrag.data.safe_correct_stats.safe_correct_pct}% (${qFrag.data.safe_correct_stats.certain_correct_count}/${qFrag.data.safe_correct_stats.classified_attempts_count} classificadas)`
+                    : 'Sem tentativas classificadas'
+                }
+              />
+              {qFrag.data.next_rp_reinforcements.length > 0 && (
+                <div className="stack-xs" style={{ marginTop: 8 }}>
+                  <p className="t-small-strong">Conteúdos prioritários</p>
+                  {qFrag.data.next_rp_reinforcements.map(item => (
+                    <Kv
+                      key={`${item.theme}-${item.subtheme}`}
+                      k={`${item.theme} · ${item.subtheme} (${item.area_name}, INR ${item.inr}, ${item.attempts_90d} q.)`}
+                      v={item.rp_status === 'planejado' ? `${item.rp_label ?? 'RP'} · planejado` : 'Aguardando RP'}
+                    />
+                  ))}
+                </div>
+              )}
+              <FonteDosNumeros>INR ≥ 45 com ≥ 5 primeiras tentativas em 90d = fragilidade ativa; INR &lt; 25 com ≥ 10 tentativas e ≥ 80% nas 10 inéditas = consolidado.</FonteDosNumeros>
+            </Card>
+          )}
         </div>
         <div className="stack">
           <Card title="Flashcards" icon={Layers}>

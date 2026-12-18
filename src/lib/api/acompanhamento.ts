@@ -39,6 +39,40 @@ export interface EstudoDoAluno {
 }
 export const getEstudo = (alunoId: string) => request<EstudoDoAluno>(`/mentoring/students/${alunoId}/estudo/`);
 
+export interface FragilidadeSubtema {
+  area_name: string;
+  theme: string;
+  subtheme: string;
+  status: string;
+  inr: number;
+  attempts_90d: number;
+  rp_status: 'planejado' | 'aguardando_rp';
+  rp_label: string | null;
+  scheduled_date: string | null;
+  top_error_reason: string | null;
+}
+
+export interface ResumoFragilidadesAluno {
+  period_days: number;
+  unique_questions: number;
+  insecure_correct_count: number;
+  active_fragilities_count: number;
+  recurrent_fragilities_count: number;
+  consolidated_count: number;
+  planned_reinforcement_count: number;
+  awaiting_rp_count: number;
+  next_rp_reinforcements: FragilidadeSubtema[];
+  fragilities: FragilidadeSubtema[];
+  safe_correct_stats: {
+    certain_correct_count: number;
+    classified_attempts_count: number;
+    safe_correct_pct: number | null;
+  };
+}
+
+export const getFragilidadesDoAluno = (alunoId: string, days = 30) =>
+  request<ResumoFragilidadesAluno>(`/error-notebook/summary/${qs({ user_id: alunoId, days })}`);
+
 /** Uma questão que o aluno respondeu: o enunciado vem resumido e sem gabarito, alternativas nem comentário. */
 export interface RespostaDoAluno {
   id: string; respondida_em: string; acertou: boolean | null; tentativa_id: string; simulado: string; modo: string | null; tentativa_finalizada: boolean;
