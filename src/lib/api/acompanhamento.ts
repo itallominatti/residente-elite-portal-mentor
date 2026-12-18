@@ -73,6 +73,42 @@ export interface ResumoFragilidadesAluno {
 export const getFragilidadesDoAluno = (alunoId: string, days = 30) =>
   request<ResumoFragilidadesAluno>(`/error-notebook/summary/${qs({ user_id: alunoId, days })}`);
 
+export interface FiltrosPoolMentoria {
+  only_unanswered: boolean;
+  include_commented_only: boolean;
+  prioritize_target_bancas: boolean;
+  exclude_annulled: boolean;
+}
+
+export interface ConfigMentoria {
+  user_id: string;
+  qty_weight_a: number;
+  qty_weight_b: number;
+  qty_weight_c: number;
+  mentor_max_rps_per_day: number;
+  student_max_rps_per_day: number;
+  effective_max_rps_per_day: number;
+  pool_filters: FiltrosPoolMentoria;
+}
+
+export const getConfigMentoria = (alunoId: string) =>
+  request<ConfigMentoria>(`/revision/mentoring-config/${qs({ user_id: alunoId })}`);
+
+export const atualizarConfigMentoria = (
+  alunoId: string,
+  payload: Partial<{
+    qty_weight_a: number;
+    qty_weight_b: number;
+    qty_weight_c: number;
+    mentor_max_rps_per_day: number;
+    pool_filters: Partial<FiltrosPoolMentoria>;
+  }>,
+) =>
+  request<ConfigMentoria>(`/revision/mentoring-config/${qs({ user_id: alunoId })}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+
 /** Uma questão que o aluno respondeu: o enunciado vem resumido e sem gabarito, alternativas nem comentário. */
 export interface RespostaDoAluno {
   id: string; respondida_em: string; acertou: boolean | null; tentativa_id: string; simulado: string; modo: string | null; tentativa_finalizada: boolean;

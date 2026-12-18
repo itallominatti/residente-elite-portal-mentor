@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ClipboardList, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Bar, Btn, Card, Empty, ErrorBox, Loading, Pill } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
 import { MetaSemanal } from '@/pages/perfil/partes';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEscopo } from '@/contexts/EscopoContext';
-import { atualizarObjetivo, criarObjetivo, excluirObjetivo, listarObjetivos, type Objetivo } from '@/lib/api/acompanhamento';
+import {
+  atualizarConfigMentoria,
+  atualizarObjetivo,
+  criarObjetivo,
+  excluirObjetivo,
+  getConfigMentoria,
+  listarObjetivos,
+  type FiltrosPoolMentoria,
+  type Objetivo,
+} from '@/lib/api/acompanhamento';
 import { FEATURES } from '@/config';
 import { diaSP } from '@/lib/format';
 
@@ -21,8 +30,178 @@ export default function Plano({ alunoId }: { alunoId: string }) {
       </div>
       <div className="stack">
         <MetaSemanal alunoId={alunoId} somenteLeitura={somenteLeitura} />
+        <ConfiguracoesMentoriaCard alunoId={alunoId} somenteLeitura={somenteLeitura} />
       </div>
     </div>
+  );
+}
+
+function ConfiguracoesMentoriaCard({ alunoId, somenteLeitura }: { alunoId: string; somenteLeitura: boolean }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['mentoring-config', alunoId],
+    queryFn: () => getConfigMentoria(alunoId),
+  });
+
+  const [qtyA, setQtyA] = useState(30);
+  const [qtyB, setQtyB] = useState(25);
+  const [qtyC, setQtyC] = useState(20);
+  const [maxRps, setMaxRps] = useState(5);
+  const [filtros, setFiltros] = useState<FiltrosPoolMentoria>({
+    only_unanswered: false,
+    include_commented_only: false,
+    prioritize_target_bancas: true,
+    exclude_annulled: true,
+  });
+  const [salvo, setSalvo] = useState(false);
+
+  useEffect(() => {
+    if (!q.data) return;
+    setQtyA(q.data.qty_weight_a);
+    setQtyB(q.data.qty_weight_b);
+    setQtyC(q.data.qty_weight_c);
+    setMaxRps(q.data.mentor_max_rps_per_day);
+    setFiltros(q.data.pool_filters);
+  }, [q.data]);
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      atualizarConfigMentoria(alunoId, {
+        qty_weight_a: qtyA,
+        qty_weight_b: qtyB,
+        qty_weight_c: qtyC,
+        mentor_max_rps_per_day: maxRps,
+        pool_filters: filtros,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['mentoring-config', alunoId] });
+      setSalvo(true);
+      setTimeout(() => setSalvo(false), 3000);
+    },
+  });
+
+  if (q.isLoading) return <Card title="Configurações da mentoria" icon={SlidersHorizontal}><Loading /></Card>;
+  if (q.error) return null;
+
+  return (
+    <Card
+      title="Configurações da mentoria"
+      sub="Quantidade de questões por peso, teto diário de RPs e filtros do banco"
+      icon={SlidersHorizontal}
+    >
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="hrow wrap" style={{ gap: 10 }}>
+          <label className="field" style={{ flex: 1, minWidth: 90 }}>
+            <span className="t-small-strong">Peso A (q.)</span>
+            <span className="input">
+              <input
+                type="number"
+                min={5}
+                max={100}
+                value={qtyA}
+                disabled={somenteLeitura}
+                onChange={e => setQtyA(Number(e.target.value))}
+              />
+            </span>
+          </label>
+          <label className="field" style={{ flex: 1, minWidth: 90 }}>
+            <span className="t-small-strong">Peso B (q.)</span>
+            <span className="input">
+              <input
+                type="number"
+                min={5}
+                max={100}
+                value={qtyB}
+                disabled={somenteLeitura}
+                onChange={e => setQtyB(Number(e.target.value))}
+              />
+            </span>
+          </label>
+          <label className="field" style={{ flex: 1, minWidth: 90 }}>
+            <span className="t-small-strong">Peso C (q.)</span>
+            <span className="input">
+              <input
+                type="number"
+                min={5}
+                max={100}
+                value={qtyC}
+                disabled={somenteLeitura}
+                onChange={e => setQtyC(Number(e.target.value))}
+              />
+            </span>
+          </label>
+        </div>
+
+        <label className="field">
+          <span className="t-small-strong">Teto de RPs por dia (mentor)</span>
+          <span className="input">
+            <input
+              type="number"
+              min={1}
+              max={15}
+              value={maxRps}
+              disabled={somenteLeitura}
+              onChange={e => setMaxRps(Number(e.target.value))}
+            />
+          </span>
+          {q.data && (
+            <span className="t-small muted">
+              Aluno escolheu {q.data.student_max_rps_per_day}/dia · Efetivo atual: {q.data.effective_max_rps_per_day}/dia
+            </span>
+          )}
+        </label>
+
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="t-small-strong">Filtros do banco nas RPs</span>
+          <label className="hrow" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={filtros.only_unanswered}
+              disabled={somenteLeitura}
+              onChange={e => setFiltros(f => ({ ...f, only_unanswered: e.target.checked }))}
+            />
+            <span className="t-small">Apenas questões inéditas (não respondidas)</span>
+          </label>
+          <label className="hrow" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={filtros.include_commented_only}
+              disabled={somenteLeitura}
+              onChange={e => setFiltros(f => ({ ...f, include_commented_only: e.target.checked }))}
+            />
+            <span className="t-small">Apenas questões comentadas</span>
+          </label>
+          <label className="hrow" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={filtros.prioritize_target_bancas}
+              disabled={somenteLeitura}
+              onChange={e => setFiltros(f => ({ ...f, prioritize_target_bancas: e.target.checked }))}
+            />
+            <span className="t-small">Priorizar bancas-alvo do aluno</span>
+          </label>
+          <label className="hrow" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={filtros.exclude_annulled}
+              disabled={somenteLeitura}
+              onChange={e => setFiltros(f => ({ ...f, exclude_annulled: e.target.checked }))}
+            />
+            <span className="t-small">Excluir questões anuladas</span>
+          </label>
+        </div>
+
+        {!somenteLeitura && (
+          <div className="hrow between">
+            <span className="t-small c-ok">{salvo ? 'Configurações salvas.' : ''}</span>
+            <Btn kind="p" sm onClick={() => salvar.mutate()} disabled={salvar.isPending}>
+              {salvar.isPending ? 'Salvando…' : 'Salvar configurações'}
+            </Btn>
+          </div>
+        )}
+        {salvar.error && <p className="t-small c-bad" role="alert">{(salvar.error as Error).message}</p>}
+      </div>
+    </Card>
   );
 }
 
