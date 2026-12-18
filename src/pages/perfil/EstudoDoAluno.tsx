@@ -1,21 +1,50 @@
 /* O que o aluno estudou na plataforma (simulados, caderno de erros, flashcards e foco), lido do servidor. */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookX, Layers, Timer, Trophy } from 'lucide-react';
 import { Bar, Btn, Callout, Card, ErrorBox, Kv, Loading } from '@/components/ui';
 import { FonteDosNumeros } from '@/pages/perfil/partes';
 import ProvaDoAluno from '@/pages/perfil/ProvaDoAluno';
 import RespostasDoAluno from '@/pages/perfil/RespostasDoAluno';
-import { getEstudo, getFragilidadesDoAluno } from '@/lib/api/acompanhamento';
+import { useEscopo } from '@/contexts/EscopoContext';
+import {
+  executarAcaoFlashcardsMentor,
+  getEstudo,
+  getFlashcardsAnalyticsAluno,
+  getFragilidadesDoAluno,
+} from '@/lib/api/acompanhamento';
 import { dataCurta, haQuanto } from '@/lib/format';
 
 export default function EstudoDoAluno({ alunoId }: { alunoId: string }) {
+  const { somenteLeitura } = useEscopo();
   const q = useQuery({ queryKey: ['estudo', alunoId], queryFn: () => getEstudo(alunoId), staleTime: 60_000 });
   const qFrag = useQuery({
     queryKey: ['fragilidades', alunoId],
     queryFn: () => getFragilidadesDoAluno(alunoId, 30),
     staleTime: 60_000,
     retry: false,
+  });
+  const qFc = useQuery({
+    queryKey: ['flashcards-analytics', alunoId],
+    queryFn: () => getFlashcardsAnalyticsAluno(alunoId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const [temaFc, setTemaFc] = useState('');
+  const [metaFc, setMetaFc] = useState(30);
+  const [avisoFc, setAvisoFc] = useState<string | null>(null);
+  const acaoFc = useMutation({
+    mutationFn: executarAcaoFlashcardsMentor,
+    onSuccess: (_res, vars) => {
+      const rotulo =
+        vars.action === 'recommend_theme'
+          ? `Tema "${vars.theme_name}" recomendado nos flashcards do aluno.`
+          : vars.action === 'set_daily_goal'
+          ? `Meta diária de ${vars.daily_goal} flashcards registrada no planner.`
+          : 'Baralho de reforço criado para o aluno!';
+      setAvisoFc(rotulo);
+      setTemaFc('');
+    },
   });
   const [prova, setProva] = useState<string | null>(null);
   const abrirProva = (id: string) => { setProva(id); setTimeout(() => document.getElementById('prova-do-aluno')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); };
@@ -96,6 +125,87 @@ export default function EstudoDoAluno({ alunoId }: { alunoId: string }) {
             <Kv k="Tempo de estudo na semana" v={`${f.minutos_na_semana} min`} />
             <Kv k="Última sessão" v={f.ultima_sessao_em ? haQuanto(f.ultima_sessao_em) : 'nunca'} />
             <Kv k="Avaliações em 30 dias" v={`${f.avaliacoes_ultimos_30_dias.facil} fáceis · ${f.avaliacoes_ultimos_30_dias.medio} médios · ${f.avaliacoes_ultimos_30_dias.dificil} difíceis`} />
+            {qFc.data && (
+              <>
+                <Kv
+                  k="Retenção FSRS (30d)"
+                  v={qFc.data.retention_pct !== null ? `${qFc.data.retention_pct}%` : '—'}
+                />
+                <Kv
+                  k="Acurácia observada (30d)"
+                  v={qFc.data.observed_accuracy_pct !== null ? `${qFc.data.observed_accuracy_pct}%` : '—'}
+                />
+              </>
+            )}
+            {!somenteLeitura && (
+              <div className="stack-xs" style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <p className="t-small-strong">Ações do mentor em Flashcards</p>
+                <div className="hrow wrap" style={{ gap: 6 }}>
+                  <span className="input" style={{ flex: 1, minWidth: 140 }}>
+                    <input
+                      value={temaFc}
+                      onChange={e => setTemaFc(e.target.value)}
+                      placeholder="Tema (ex.: Sepse, IAM)"
+                    />
+                  </span>
+                  <Btn
+                    kind="s"
+                    sm
+                    disabled={acaoFc.isPending || !temaFc.trim()}
+                    onClick={() =>
+                      acaoFc.mutate({
+                        student_id: alunoId,
+                        action: 'recommend_theme',
+                        theme_name: temaFc.trim(),
+                      })
+                    }
+                  >
+                    Recomendar tema
+                  </Btn>
+                  <Btn
+                    kind="s"
+                    sm
+                    disabled={acaoFc.isPending}
+                    onClick={() =>
+                      acaoFc.mutate({
+                        student_id: alunoId,
+                        action: 'create_reinforcement_deck',
+                        theme_name: temaFc.trim() || undefined,
+                      })
+                    }
+                  >
+                    Criar reforço
+                  </Btn>
+                </div>
+                <div className="hrow wrap" style={{ gap: 6 }}>
+                  <span className="input" style={{ width: 90 }}>
+                    <input
+                      type="number"
+                      min={5}
+                      max={200}
+                      value={metaFc}
+                      onChange={e => setMetaFc(Number(e.target.value) || 30)}
+                    />
+                  </span>
+                  <Btn
+                    kind="g"
+                    sm
+                    disabled={acaoFc.isPending}
+                    onClick={() =>
+                      acaoFc.mutate({
+                        student_id: alunoId,
+                        action: 'set_daily_goal',
+                        daily_goal: metaFc,
+                      })
+                    }
+                  >
+                    Definir meta diária
+                  </Btn>
+                </div>
+                {avisoFc && <p className="t-small c-ok">{avisoFc}</p>}
+                {acaoFc.error && <p className="t-small c-bad">{(acaoFc.error as Error).message}</p>}
+              </div>
+            )}
           </Card>
           <Card title="Rotinas de foco" icon={Timer}>
             {foco.rotinas.length ? foco.rotinas.map(r => <Kv key={r.nome} k={r.nome} v={`${r.minutos_de_foco} min foco · ${r.minutos_de_pausa} pausa · ${r.rodadas} rodadas`} />) : <p className="t-small muted">O aluno não criou rotinas de foco.</p>}

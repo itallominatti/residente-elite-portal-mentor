@@ -109,6 +109,28 @@ export const atualizarConfigMentoria = (
     body: JSON.stringify(payload),
   });
 
+export interface FlashcardsAnalyticsAluno {
+  reviews_30d: number;
+  retention_pct: number | null;
+  observed_accuracy_pct: number | null;
+}
+
+export const getFlashcardsAnalyticsAluno = (alunoId: string) =>
+  request<FlashcardsAnalyticsAluno>(`/flashcards/analytics/${qs({ user_id: alunoId })}`);
+
+export const executarAcaoFlashcardsMentor = (payload: {
+  student_id: string;
+  action: 'assign_deck' | 'recommend_theme' | 'set_daily_goal' | 'create_reinforcement_deck';
+  deck_id?: string;
+  theme_name?: string;
+  daily_goal?: number;
+  notes?: string;
+}) =>
+  request<Record<string, unknown>>('/flashcards/mentor-actions/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 /** Uma questão que o aluno respondeu: o enunciado vem resumido e sem gabarito, alternativas nem comentário. */
 export interface RespostaDoAluno {
   id: string; respondida_em: string; acertou: boolean | null; tentativa_id: string; simulado: string; modo: string | null; tentativa_finalizada: boolean;
