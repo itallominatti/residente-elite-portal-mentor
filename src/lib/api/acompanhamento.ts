@@ -243,6 +243,26 @@ export const enviarConviteMeet = (pendenciaId: string, duracaoMin?: number) =>
   request<Pendencia>(`/mentoring/pendencias/${pendenciaId}/meet/`, { method: 'POST', body: JSON.stringify(duracaoMin ? { duracao_min: duracaoMin } : {}) });
 export const cancelarConviteMeet = (pendenciaId: string) => request<Pendencia>(`/mentoring/pendencias/${pendenciaId}/meet/`, { method: 'DELETE' });
 
+// ---------- sincronização de agenda (.ics) ----------
+export interface FeedCalendarioMentor {
+  ativo: boolean;
+  links: {
+    webcal: string;
+    https: string;
+    google: string;
+    outlook: string;
+  } | null;
+}
+
+export const getFeedCalendarioMentor = () =>
+  request<FeedCalendarioMentor>('/mentoring/calendar-feed/');
+export const ativarFeedCalendarioMentor = () =>
+  request<FeedCalendarioMentor>('/mentoring/calendar-feed/', { method: 'POST' });
+export const regenerarFeedCalendarioMentor = () =>
+  request<FeedCalendarioMentor>('/mentoring/calendar-feed/regenerate/', { method: 'POST' });
+export const desligarFeedCalendarioMentor = () =>
+  request<void>('/mentoring/calendar-feed/', { method: 'DELETE' });
+
 // ---------- plano do aluno ----------
 export interface Objetivo {
   id: string; student_id: string; author_id: string; author_name: string; title: string; detail: string;

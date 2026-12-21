@@ -387,6 +387,41 @@ export function responderAcompanhamento(ctx: ContextoDoMock, p: string, metodo: 
     }
   }
 
+  if (p === '/mentoring/calendar-feed/' || p === '/mentoring/calendar-feed/regenerate/') {
+    if (sessao) return json({ error: 'O link de sincronização é pessoal do mentor e não fica disponível no modo "ver como".' }, 403);
+    const montarLinks = (tok: string) => {
+      const https = `https://api.residente-elite.com/api/v1/mentoring/calendar/${tok}.ics`;
+      const webcal = https.replace(/^https:\/\//, 'webcal://');
+      return {
+        webcal,
+        https,
+        google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
+        outlook: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(https)}&name=${encodeURIComponent('Residente de Elite: Agenda do Mentor')}`,
+      };
+    };
+    const chave = `mock_cal_feed_${quem.user}`;
+    if (metodo === 'DELETE') {
+      try { sessionStorage.removeItem(chave); } catch { /* sem storage */ }
+      return json(undefined, 204);
+    }
+    if (p === '/mentoring/calendar-feed/regenerate/' && metodo === 'POST') {
+      const tok = `mockmentor${Date.now()}abcdef123456`;
+      try { sessionStorage.setItem(chave, tok); } catch { /* sem storage */ }
+      return json({ ativo: true, links: montarLinks(tok) });
+    }
+    let atual: string | null = null;
+    try { atual = sessionStorage.getItem(chave); } catch { /* sem storage */ }
+    if (metodo === 'POST') {
+      if (!atual) {
+        atual = `mockmentor${Date.now()}abcdef123456`;
+        try { sessionStorage.setItem(chave, atual); } catch { /* sem storage */ }
+        return json({ ativo: true, links: montarLinks(atual) }, 201);
+      }
+      return json({ ativo: true, links: montarLinks(atual) });
+    }
+    return json({ ativo: !!atual, links: atual ? montarLinks(atual) : null });
+  }
+
   if (p === '/mentoring/ver-como/' && metodo === 'POST') {
     if (!admin) return json({ error: 'Só administradores usam o "ver como".' }, 403);
     const b = corpo();

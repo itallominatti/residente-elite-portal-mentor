@@ -5,6 +5,7 @@ import { CalendarClock, CalendarDays, CalendarPlus, Link2, List, MessageSquare, 
 import { Shell } from '@/components/Shell';
 import { NovaPendencia } from '@/components/NovaPendencia';
 import { PainelDoCalendario } from '@/components/PainelDoCalendario';
+import { SincronizarAgendaSheet } from '@/components/SincronizarAgendaSheet';
 import { Btn, Callout, Card, Empty, ErrorBox, Loading, PageHead, Pill } from '@/components/ui';
 import { useEscopo } from '@/contexts/EscopoContext';
 import {
@@ -24,6 +25,7 @@ export default function AgendaPage() {
   const { somenteLeitura, verComo } = useEscopo();
   const [visao, setVisao] = useState<Visao>(guardado);
   const [novo, setNovo] = useState(false);
+  const [sincronizarAberto, setSincronizarAberto] = useState(false);
   const google = useQuery({ queryKey: ['google'], queryFn: getGoogle, retry: false, staleTime: 60_000 });
   // A conta Google é de quem a conectou: em "ver como" nem aparece, e nada de convite.
   const googleDoMentor = verComo ? undefined : google.data;
@@ -39,6 +41,7 @@ export default function AgendaPage() {
             <button type="button" className={visao === 'calendario' ? 'on' : ''} aria-pressed={visao === 'calendario'} onClick={() => escolher('calendario')}><CalendarDays size={14} aria-hidden style={{ verticalAlign: -2 }} /> Calendário</button>
             <button type="button" className={visao === 'lista' ? 'on' : ''} aria-pressed={visao === 'lista'} onClick={() => escolher('lista')}><List size={14} aria-hidden style={{ verticalAlign: -2 }} /> Lista</button>
           </div>
+          <Btn kind="s" icon={CalendarPlus} onClick={() => setSincronizarAberto(true)} locked={somenteLeitura || !!verComo}>Sincronizar</Btn>
           <Btn icon={Plus} onClick={() => setNovo(true)} locked={somenteLeitura}>Nova pendência</Btn>
         </>}
       />
@@ -47,6 +50,7 @@ export default function AgendaPage() {
         : <ListaDaAgenda somenteLeitura={somenteLeitura} mentorId={verComo?.mentorId} conectado={!verComo && google.data?.enabled === true && google.data.connected} />}
       {!verComo && <CartaoDoGoogle status={google.data} carregando={google.isLoading} somenteLeitura={somenteLeitura} />}
       {novo && <NovaPendencia fechar={() => setNovo(false)} google={googleDoMentor} />}
+      {sincronizarAberto && !verComo && !somenteLeitura && <SincronizarAgendaSheet fechar={() => setSincronizarAberto(false)} />}
     </Shell>
   );
 }
