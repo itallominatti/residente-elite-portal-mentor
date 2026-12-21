@@ -54,3 +54,27 @@ jobs:
           terraform -chdir=iac validate
           terraform -chdir=iac/bootstrap init -backend=false -input=false
           terraform -chdir=iac/bootstrap validate
+
+  seguranca-cves:
+    name: Verificação de CVEs (npm + Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: npm audit (produção, modo aviso)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Trivy filesystem scan (CRITICAL/HIGH com correção)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
