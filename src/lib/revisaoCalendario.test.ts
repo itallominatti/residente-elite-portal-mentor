@@ -26,9 +26,11 @@ const ag = (over: Partial<Agendamento> = {}): Agendamento => ({
 });
 
 describe('revisaoCalendario', () => {
-  it('monta grade mensal completa começando no domingo e terminando no sábado', () => {
+  it('monta grade mensal completa começando na segunda e terminando no domingo', () => {
     const celulas = diasDoMes(2026, 11); // Novembro 2026 começa no domingo (dia 1)
-    expect(celulas[0]).toEqual({ dia: '2026-11-01', numero: 1, foraDoMes: false });
+    expect(celulas[0]).toEqual({ dia: '2026-10-26', numero: 26, foraDoMes: true });
+    expect(celulas[6]).toEqual({ dia: '2026-11-01', numero: 1, foraDoMes: false });
+    expect(celulas.at(-1)).toEqual({ dia: '2026-12-06', numero: 6, foraDoMes: true });
     expect(celulas.length % 7).toBe(0);
     expect(celulas.filter(c => !c.foraDoMes)).toHaveLength(30);
     expect(intervaloDoMes(2026, 11)).toEqual({ start: '2026-11-01', end: '2026-11-30' });

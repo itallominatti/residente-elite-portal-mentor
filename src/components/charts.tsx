@@ -54,7 +54,7 @@ export function ColChart({ labels, values, goal, goalLabel = 'meta', label, ever
   );
 }
 
-/** Uma coluna por semana, domingo a sábado. Nível 0 a 4. */
+/** Uma coluna por semana, segunda a domingo. Nível 0 a 4. */
 export const Heat = ({ niveis, label }: { niveis: number[]; label: string }) => (
   <div className="heat" role="img" aria-label={label}>{niveis.map((n, i) => <i key={i} className={n ? `l${n}` : ''} />)}</div>
 );

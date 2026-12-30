@@ -30,8 +30,8 @@ export function somaDias(dia: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-/** O domingo da semana do dia (a semana do produto vai de domingo a sábado). */
-export const domingoDe = (dia: string): string => somaDias(dia, -meioDia(dia).getUTCDay());
+/** A segunda-feira da semana do dia: a semana do produto vai de segunda a domingo, como a meta e o planner do aluno. */
+export const segundaDe = (dia: string): string => somaDias(dia, -((meioDia(dia).getUTCDay() + 6) % 7));
 export const rotuloDoDia = (dia: string) => `${Number(dia.slice(8, 10))}/${Number(dia.slice(5, 7))}`;
 
 export function atividadesDe(contatos: ContatoDaRevisao[] | null, itens: ItemDoCalendario[]): Atividade[] {
@@ -59,7 +59,7 @@ export interface SerieSemanal { inicios: string[]; rotulos: string[]; questoes: 
 
 /** As últimas `n` semanas (a atual por último). Semana sem questões: acerto `null` (lacuna no gráfico). */
 export function serieSemanal(ats: Atividade[], hoje: string, n = 12): SerieSemanal {
-  const primeira = somaDias(domingoDe(hoje), -7 * (n - 1));
+  const primeira = somaDias(segundaDe(hoje), -7 * (n - 1));
   const inicios = Array.from({ length: n }, (_, i) => somaDias(primeira, 7 * i));
   const q = Array<number>(n).fill(0), c = Array<number>(n).fill(0);
   for (const a of ats) {
@@ -74,10 +74,10 @@ export interface Constancia { niveis: number[]; diasAtivos: number; diasNoPeriod
 
 const nivelDe = (questoes: number, ativo: boolean) => (questoes <= 0 ? (ativo ? 1 : 0) : questoes < 10 ? 1 : questoes < 25 ? 2 : questoes < 50 ? 3 : 4);
 
-/** Grade de `n` semanas em colunas (domingo a sábado). Dias futuros ficam vazios. */
+/** Grade de `n` semanas em colunas (segunda a domingo). Dias futuros ficam vazios. */
 export function constancia(ats: Atividade[], hoje: string, n = 12): Constancia {
   const mapa = porDia(ats);
-  const primeira = somaDias(domingoDe(hoje), -7 * (n - 1));
+  const primeira = somaDias(segundaDe(hoje), -7 * (n - 1));
   const niveis: number[] = [];
   let diasAtivos = 0, diasNoPeriodo = 0, melhor = 0, corrente = 0;
   for (let i = 0; i < n * 7; i++) {

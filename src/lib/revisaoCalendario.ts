@@ -46,10 +46,10 @@ export function intervaloDoMes(ano: number, mes: number): { start: string; end: 
   return { start: fmt(ano, mes, 1), end: fmt(ano, mes, ultimo) };
 }
 
-/** Grade completa do mês (domingo a sábado, 5 ou 6 semanas). `mes` é 1..12. */
+/** Grade completa do mês (segunda a domingo, 4 a 6 semanas). `mes` é 1..12. */
 export function diasDoMes(ano: number, mes: number): CelulaDoMes[] {
   const primeiro = new Date(Date.UTC(ano, mes - 1, 1));
-  const inicioSemana = primeiro.getUTCDay(); // 0 = domingo
+  const inicioSemana = (primeiro.getUTCDay() + 6) % 7;
   const diasNoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const totalCelulas = Math.ceil((inicioSemana + diasNoMes) / 7) * 7;
 

@@ -41,7 +41,7 @@ import {
 } from '@/lib/revisaoCalendario';
 import { dataCurta, dataHora } from '@/lib/format';
 
-const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 const tomDoPeso = (peso: string): Tom =>
   peso === 'A' ? 'bad' : peso === 'B' ? 'amber' : peso === 'D' ? 'ok' : 'neutral';

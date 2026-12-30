@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { atividadesDe, constancia, diaSPDe, domingoDe, porArea, resumoDasRevisoes, serieSemanal, somaDias, tendencia } from '@/lib/metricas';
+import { atividadesDe, constancia, diaSPDe, porArea, resumoDasRevisoes, segundaDe, serieSemanal, somaDias, tendencia } from '@/lib/metricas';
 import type { ContatoDaRevisao, ItemDoCalendario, TemaDaEvolucao } from '@/lib/api/revision';
 
-// 18/11/2026 é quarta-feira; o domingo da semana é 15/11.
+// 18/11/2026 é quarta-feira; a segunda da semana é 16/11.
 const HOJE = '2026-11-18';
 const contato = (iso: string, feitas: number, certas: number): ContatoDaRevisao => ({ id: iso, contact_type: 'rp1', contact_date: iso, questions_done: feitas, questions_correct: certas, accuracy_percentage: 0 });
 const item = (kind: ItemDoCalendario['kind'], date: string, total: number, certas: number): ItemDoCalendario => ({ kind, id: date + kind, date, occurred_at: date, title: 'x', theme_id: null, category_name: null, questions_total: total, questions_correct: certas, accuracy_percentage: 0 });
 
 describe('datas', () => {
-  it('soma dias e acha o domingo', () => {
+  it('soma dias e acha a segunda-feira', () => {
     expect(somaDias('2026-11-30', 1)).toBe('2026-12-01');
-    expect(domingoDe(HOJE)).toBe('2026-11-15');
-    expect(domingoDe('2026-11-15')).toBe('2026-11-15');
-    expect(domingoDe('2026-11-21')).toBe('2026-11-15');
+    expect(segundaDe(HOJE)).toBe('2026-11-16');
+    expect(segundaDe('2026-11-16')).toBe('2026-11-16');
+    expect(segundaDe('2026-11-22')).toBe('2026-11-16');
+    expect(segundaDe('2026-11-15')).toBe('2026-11-09');
   });
   it('o dia é o de São Paulo, não o UTC (22h30 de Brasília é 01h30 UTC do dia seguinte)', () => {
     expect(diaSPDe('2026-11-19T01:30:00Z')).toBe('2026-11-18');
@@ -30,14 +31,14 @@ describe('atividadesDe', () => {
 });
 
 describe('serieSemanal', () => {
-  it('agrupa por semana (domingo a sábado), com a atual por último e lacuna onde não há questão', () => {
+  it('agrupa por semana (segunda a domingo), com a atual por último e lacuna onde não há questão', () => {
     const s = serieSemanal([
       { dia: '2026-11-16', questoes: 10, certas: 8 }, { dia: '2026-11-18', questoes: 10, certas: 6 },  // semana atual
-      { dia: '2026-11-08', questoes: 40, certas: 20 },                                                  // semana anterior (domingo 8/11)
-      { dia: '2026-11-14', questoes: 10, certas: 10 },                                                  // sábado da anterior
+      { dia: '2026-11-09', questoes: 40, certas: 20 },                                                  // semana anterior (segunda 9/11)
+      { dia: '2026-11-15', questoes: 10, certas: 10 },                                                  // domingo da anterior
     ], HOJE, 4);
-    expect(s.rotulos).toEqual(['25/10', '1/11', '8/11', '15/11']);
-    expect(s.inicios.at(-1)).toBe('2026-11-15');
+    expect(s.rotulos).toEqual(['26/10', '2/11', '9/11', '16/11']);
+    expect(s.inicios.at(-1)).toBe('2026-11-16');
     expect(s.questoes).toEqual([0, 0, 50, 20]);
     expect(s.acerto).toEqual([null, null, 60, 70]);
   });
@@ -53,10 +54,10 @@ describe('constancia', () => {
       { dia: '2026-11-15', questoes: 5, certas: 3 }, { dia: '2026-11-16', questoes: 30, certas: 20 }, { dia: '2026-11-17', questoes: 80, certas: 50 },
     ], HOJE, 2);
     expect(c.niveis).toHaveLength(14);
-    // semana atual: dom 15 (nível 1), seg 16 (3), ter 17 (4), qua 18 (0, ainda vazio), qui-sáb futuros (0)
-    expect(c.niveis.slice(7)).toEqual([1, 3, 4, 0, 0, 0, 0]);
+    // dom 15 (nível 1) fecha a semana anterior; na atual, seg 16 (3), ter 17 (4), qua 18 (0, ainda vazio), qui-dom futuros (0)
+    expect(c.niveis.slice(6)).toEqual([1, 3, 4, 0, 0, 0, 0, 0]);
     expect(c.diasAtivos).toBe(3);
-    expect(c.diasNoPeriodo).toBe(7 + 4);
+    expect(c.diasNoPeriodo).toBe(7 + 3);
   });
   it('hoje vazio não quebra a sequência; um dia vazio no meio quebra', () => {
     const base = [{ dia: '2026-11-17', questoes: 1, certas: 1 }, { dia: '2026-11-16', questoes: 1, certas: 1 }];
@@ -67,7 +68,7 @@ describe('constancia', () => {
   it('atividade sem questões ainda conta como dia ativo', () => {
     const c = constancia([{ dia: '2026-11-17', questoes: 0, certas: 0 }], HOJE, 1);
     expect(c.diasAtivos).toBe(1);
-    expect(c.niveis[2]).toBe(1);
+    expect(c.niveis[1]).toBe(1);
   });
 });
 

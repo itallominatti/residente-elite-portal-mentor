@@ -36,7 +36,7 @@ export default function Estudo({ alunoId }: { alunoId: string }) {
           <Card title="Constância" sub="últimas 12 semanas" icon={CalendarCheck}>
             <Heat niveis={c.niveis} label={`${c.diasAtivos} dias com atividade nas últimas 12 semanas`} />
             <LegendaDaConstancia />
-            <FonteDosNumeros>{`Cada coluna é uma semana (da mais antiga, à esquerda, até a atual); de cima para baixo, domingo a sábado. Conta um dia quando há revisão ou simulado registrado${liberado ? '' : ' (sem o contato das revisões agendadas, que depende do ajuste do servidor)'}.`}</FonteDosNumeros>
+            <FonteDosNumeros>{`Cada coluna é uma semana (da mais antiga, à esquerda, até a atual); de cima para baixo, segunda a domingo. Conta um dia quando há revisão ou simulado registrado${liberado ? '' : ' (sem o contato das revisões agendadas, que depende do ajuste do servidor)'}.`}</FonteDosNumeros>
           </Card>
           <Card title="Questões por semana" sub="na revisão">
             <ColChart labels={s.rotulos} values={s.questoes} label="Questões por semana na revisão" />
